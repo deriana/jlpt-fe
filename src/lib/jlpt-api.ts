@@ -684,10 +684,27 @@ const OFFLINE_EN_ID_MAP: Record<string, string> = {
   'i helped my younger sister with her homework.': 'saya membantu adik perempuan mengerjakan PR-nya.',
 }
 
+function stripSubtitleMarkup(s: string): string {
+  return s
+    .replace(/<[^>]*>/g, '')
+    .replace(/\{\\[^}]*\}/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&quot;/gi, '"')
+    .trim()
+}
+
 const dynamicIdCache: Record<string, string> = (() => {
   try {
     const raw = localStorage.getItem('jlptmaster_id_cache')
-    return raw ? JSON.parse(raw) : {}
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Record<string, string>
+    const cleaned: Record<string, string> = {}
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v && !v.includes('<font') && !v.includes('MYMEMORY')) {
+        cleaned[k] = stripSubtitleMarkup(v)
+      }
+    }
+    return cleaned
   } catch {
     return {}
   }
@@ -769,11 +786,12 @@ export function useAppLanguage() {
 
   const tr = (englishText?: string): string => {
     if (!englishText) return ''
-    if (lang === 'en') return englishText
-    const clean = englishText.trim()
+    const sanitizedInput = stripSubtitleMarkup(englishText)
+    if (lang === 'en') return sanitizedInput
+    const clean = sanitizedInput.trim()
     const lower = clean.toLowerCase()
     if (OFFLINE_EN_ID_MAP[lower]) return OFFLINE_EN_ID_MAP[lower]
-    if (dynamicIdCache[lower]) return dynamicIdCache[lower]
+    if (dynamicIdCache[lower]) return stripSubtitleMarkup(dynamicIdCache[lower])
 
     const sep = clean.includes('; ') ? '; ' : clean.includes(', ') ? ', ' : null
     if (sep) {
