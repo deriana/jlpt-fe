@@ -812,6 +812,16 @@ export function Apps() {
                           </span>
                         </div>
                         <p className='mt-1 text-lg font-bold'>{activeVideoCue.sentence}</p>
+                        {(activeVideoCue.translation_id || activeVideoCue.translation) && (
+                          <p className='mt-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400'>
+                            🇮🇩 {activeVideoCue.translation_id || activeVideoCue.translation}
+                          </p>
+                        )}
+                        {activeVideoCue.translation_en && (
+                          <p className='text-xs font-medium text-sky-600 dark:text-sky-400'>
+                            🇺🇸 {activeVideoCue.translation_en}
+                          </p>
+                        )}
                         <div className='mt-2 flex gap-2'>
                           <Button
                             size='sm'
@@ -949,12 +959,26 @@ export function Apps() {
                                 <Badge variant='outline' className='text-[11px]'>
                                   {cue.n4_n3_count} N4/N3
                                 </Badge>
+
+                                {cue.translation_provider && (
+                                  <Badge
+                                    variant='secondary'
+                                    className='text-[10px] font-mono text-sky-600 dark:text-sky-400'
+                                  >
+                                    🤖 {cue.translation_provider}
+                                  </Badge>
+                                )}
                               </div>
 
                               <p className='text-base font-bold'>{cue.sentence}</p>
-                              {cue.translation && (
+                              {(cue.translation_id || cue.translation) && (
                                 <p className='text-xs font-medium text-emerald-600 dark:text-emerald-400'>
-                                  🇮🇩 {tr(cue.translation)}
+                                  🇮🇩 {cue.translation_id || cue.translation}
+                                </p>
+                              )}
+                              {cue.translation_en && (
+                                <p className='text-xs font-medium text-sky-600 dark:text-sky-400'>
+                                  🇺🇸 {cue.translation_en}
                                 </p>
                               )}
                             </div>

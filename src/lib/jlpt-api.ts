@@ -143,6 +143,9 @@ export interface MediaCue {
   timestamp_label: string
   sentence: string
   translation?: string
+  translation_id?: string
+  translation_en?: string
+  translation_provider?: string
   clip_audio_url?: string
   matched_vocab: MatchedVocabToken[]
   n4_n3_count: number
