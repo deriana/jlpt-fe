@@ -14,6 +14,9 @@ import {
   Repeat,
   Download,
   Loader2,
+  Square,
+  Radio,
+  Crosshair,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -41,218 +44,310 @@ import {
   type MediaCue,
   type MediaPreset,
   type MinedSentence,
-  type VideoExtractionResult,
   playOriginalMediaClip,
   speakJapaneseWithVoicevox,
   useAppLanguage,
 } from '@/lib/jlpt-api'
 
-const FALLBACK_PRESETS: MediaPreset[] = [
-  {
-    id: 'frieren-ep01',
-    title: '葬送のフリーレン (Sousou no Frieren)',
-    episode: "Episode 01 - The Journey's End (.srt)",
-    media_type: 'anime',
-    format: 'srt',
-    cover_accent: 'from-emerald-500/20 to-teal-500/10',
-    raw_content: '',
-    cues: [
-      {
-        index: 1,
-        start_time_ms: 14200,
-        end_time_ms: 19800,
-        timestamp_label: '00:14.20 - 00:19.80',
-        sentence:
-          '人間の寿命は短いってわかっていたのに、どうして私はもっと知ろうとしなかったんだろう。',
-        translation:
-          "Even though I knew human lifespans are short, why didn't I try to get to know him better?",
-        matched_vocab: [
-          {
-            vocab_id: 'n3-1',
-            surface: '人間',
-            word: '人間',
-            reading: 'にんげん',
-            romaji: 'ningen',
-            meanings: ['human being', 'person'],
-            level: 'N3',
-            pos: ['n'],
-            start_idx: 0,
-            end_idx: 2,
-          },
-          {
-            vocab_id: 'n4-2',
-            surface: '短い',
-            word: '短い',
-            reading: 'みじかい',
-            romaji: 'mijikai',
-            meanings: ['short', 'brief'],
-            level: 'N4',
-            pos: ['adj-i'],
-            start_idx: 6,
-            end_idx: 8,
-          },
-        ],
-        n4_n3_count: 2,
-        coverage_rate: 84.5,
-      },
-    ],
-  },
-]
+interface UploadedVideoInfo {
+  media_filename: string
+  media_title: string
+  media_url: string
+  size_bytes: number
+  uploaded_at: string
+}
 
 export function Apps() {
   const { tr, isIndo } = useAppLanguage()
   const [activeTab, setActiveTab] = useState<string>('video-extractor')
-  const [presets, setPresets] = useState<MediaPreset[]>(FALLBACK_PRESETS)
-  const [selectedPreset, setSelectedPreset] = useState<MediaPreset>(FALLBACK_PRESETS[0])
-  const [cues, setCues] = useState<MediaCue[]>(FALLBACK_PRESETS[0].cues)
-  const [activeCueIndex, setActiveCueIndex] = useState<number>(0)
+
+  // Built-in Presets State (Strictly separate from Video Extractor state!)
+  const [presets, setPresets] = useState<MediaPreset[]>([])
+  const [selectedPreset, setSelectedPreset] = useState<MediaPreset | null>(null)
+  const [presetCues, setPresetCues] = useState<MediaCue[]>([])
   const [minedHistory, setMinedHistory] = useState<MinedSentence[]>([])
 
-  // Video Upload & Automatic Subtitle/Timestamp Extraction State
+  // Video Upload & Real-Time SSE Japanese Extraction State (Starts 100% Empty!)
+  const [uploadedVideos, setUploadedVideos] = useState<UploadedVideoInfo[]>([])
   const [videoFile, setVideoFile] = useState<File | null>(null)
   const [videoTitle, setVideoTitle] = useState<string>('')
-  const [extractingVideo, setExtractingVideo] = useState<boolean>(false)
-  const [uploadedMediaFilename, setUploadedMediaFilename] = useState<string>('')
-  const [uploadedVideoUrl, setUploadedVideoUrl] = useState<string>('')
+  const [activeMediaFilename, setActiveMediaFilename] = useState<string>('')
+  const [activeVideoUrl, setActiveVideoUrl] = useState<string>('')
+  const [videoCues, setVideoCues] = useState<MediaCue[]>([])
+  const [activeVideoCueIdx, setActiveVideoCueIdx] = useState<number>(0)
   const [extractedSrt, setExtractedSrt] = useState<string>('')
-  const [extractionMethod, setExtractionMethod] = useState<string>('')
   const [loopSentence, setLoopSentence] = useState<boolean>(false)
 
+  // SSE Progress & Range Controls
+  const [startSec, setStartSec] = useState<number>(0)
+  const [durationSec, setDurationSec] = useState<number>(180) // Default 3 mins fast scene extraction (or 0 for Full Video)
+  const [sseRunning, setSseRunning] = useState<boolean>(false)
+  const [sseProgress, setSseProgress] = useState<number>(0)
+  const [sseStage, setSseStage] = useState<string>('')
+  const [sseMessage, setSseMessage] = useState<string>('')
+
+  const eventSourceRef = useRef<EventSource | null>(null)
   const videoPlayerRef = useRef<HTMLVideoElement | null>(null)
   const segmentStopTimerRef = useRef<number | null>(null)
 
-  // Custom Manual Parser State
+  // Manual SRT/LRC Parser State
   const [customTitle, setCustomTitle] = useState('Custom Anime / Song Script')
   const [customType, setCustomType] = useState<'anime' | 'music'>('anime')
   const [customRaw, setCustomRaw] = useState(
     `1\n00:00:12,500 --> 00:00:17,200\n諦めなければ、きっと私たちの音楽がみんなに届くはずだよ！\nIf we don't give up, our music will surely reach everyone!\n\n2\n00:00:19,000 --> 00:00:24,100\n明日の約束を忘れないうちに準備しよう。\nLet's prepare before we forget tomorrow's promise.`
   )
 
-  const loadData = async () => {
+  const loadInitialData = async () => {
     try {
-      const [pRes, mRes] = await Promise.all([
+      const [pRes, mRes, vRes] = await Promise.all([
         api.get<MediaPreset[]>('/mining/presets'),
         api.get<MinedSentence[]>('/mining/sentences'),
+        api.get<UploadedVideoInfo[]>('/mining/uploaded-videos'),
       ])
       if (pRes.data?.length) {
         setPresets(pRes.data)
         setSelectedPreset(pRes.data[0])
-        setCues(pRes.data[0].cues)
+        setPresetCues(pRes.data[0].cues)
       }
       if (mRes.data) {
         setMinedHistory(mRes.data)
       }
+      if (vRes.data?.length) {
+        setUploadedVideos(vRes.data)
+        // Auto-select most recent uploaded video for player preview, with empty videoCues until SSE runs
+        const latest = vRes.data[0]
+        setActiveMediaFilename(latest.media_filename)
+        setActiveVideoUrl(latest.media_url)
+        setVideoTitle(latest.media_title)
+      }
     } catch {
-      // Offline starter presets ready
+      // Offline mode
     }
   }
 
   useEffect(() => {
-    loadData()
+    loadInitialData()
     return () => {
+      if (eventSourceRef.current) {
+        eventSourceRef.current.close()
+      }
       if (segmentStopTimerRef.current) {
         window.clearInterval(segmentStopTimerRef.current)
       }
     }
   }, [])
 
-  const handleSelectPreset = (p: MediaPreset) => {
-    setSelectedPreset(p)
-    setCues(p.cues)
-    setUploadedMediaFilename('')
-    setUploadedVideoUrl('')
-    setActiveCueIndex(0)
-    setActiveTab('miner')
+  // Start Real-Time SSE Japanese Audio Extraction for a saved media_filename
+  const startSSEExtraction = (mediaFilename: string, title: string, start: number, dur: number) => {
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close()
+      eventSourceRef.current = null
+    }
+
+    // Clear previous extracted cues immediately so old sentences NEVER show up!
+    setVideoCues([])
+    setExtractedSrt('')
+    setActiveVideoCueIdx(0)
+    setSseRunning(true)
+    setSseProgress(3)
+    setSseStage('init')
+    setSseMessage(
+      isIndo
+        ? `Menghubungkan SSE Stream untuk mengekstrak Bahasa Jepang dari "${title}"...`
+        : `Connecting SSE Stream for Japanese speech extraction from "${title}"...`
+    )
+
+    const sseUrl = `/api/v1/mining/extract-sse?media=${encodeURIComponent(
+      mediaFilename
+    )}&start_sec=${start}&duration_sec=${dur}`
+
+    const es = new EventSource(sseUrl)
+    eventSourceRef.current = es
+
+    es.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data)
+        if (typeof data.progress === 'number') {
+          setSseProgress(data.progress)
+        }
+        if (data.stage) {
+          setSseStage(data.stage)
+        }
+        if (data.message) {
+          setSseMessage(data.message)
+        }
+
+        if (data.type === 'segment' && data.cue) {
+          setVideoCues((prev) => [...prev, data.cue as MediaCue])
+          if (data.srt_block) {
+            setExtractedSrt((prev) => (prev ? `${prev}\n\n${data.srt_block}` : data.srt_block))
+          }
+        } else if (data.type === 'done') {
+          setSseProgress(100)
+          setSseRunning(false)
+          if (data.srt) {
+            setExtractedSrt(data.srt)
+          }
+          es.close()
+          eventSourceRef.current = null
+          toast.success(
+            data.message ||
+              (isIndo
+                ? 'Ekstraksi kalimat Bahasa Jepang selesai!'
+                : 'Japanese sentence extraction complete!')
+          )
+        } else if (data.type === 'error') {
+          setSseRunning(false)
+          es.close()
+          eventSourceRef.current = null
+          toast.error(data.message || 'Extraction error')
+        }
+      } catch {
+        // ignore malformed line
+      }
+    }
+
+    es.onerror = () => {
+      setSseRunning(false)
+      es.close()
+      eventSourceRef.current = null
+    }
   }
 
-  // Upload Video -> Auto-Extract Timestamp per Sentence & Original Video Audio Clips
-  const handleUploadAndExtractVideo = async () => {
-    if (!videoFile) {
-      toast.error(
+  const handleStopSSE = () => {
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close()
+      eventSourceRef.current = null
+    }
+    setSseRunning(false)
+    setSseMessage(
+      isIndo
+        ? `Dihentikan oleh pengguna. ${videoCues.length} kalimat Bahasa Jepang siap dipelajari.`
+        : `Stopped by user. ${videoCues.length} Japanese sentences ready to study.`
+    )
+    toast.info(
+      isIndo
+        ? `Ekstraksi SSE dihentikan (${videoCues.length} kalimat tersimpan di layar)`
+        : `SSE Extraction stopped (${videoCues.length} sentences kept)`
+    )
+  }
+
+  // Upload New Video OR Use Existing Selected Video -> Start Live SSE Stream
+  const handleUploadAndStartSSE = async () => {
+    // Case A: User selected a new file in the file input -> upload first, then open SSE stream
+    if (videoFile) {
+      setVideoCues([])
+      setExtractedSrt('')
+      setSseRunning(true)
+      setSseProgress(2)
+      setSseStage('upload')
+      setSseMessage(
         isIndo
-          ? 'Pilih file video (.mp4 / .mkv / .webm) terlebih dahulu!'
-          : 'Please select a video file first!'
+          ? `Mengunggah file video "${videoFile.name}" ke server lokal...`
+          : `Uploading video "${videoFile.name}"...`
+      )
+
+      try {
+        const formData = new FormData()
+        formData.append('video', videoFile)
+        const cleanTitle =
+          videoTitle.trim() || videoFile.name.replace(/\.[^/.]+$/, '')
+        formData.append('title', cleanTitle)
+
+        const res = await api.post<{
+          media_filename: string
+          media_title: string
+          media_url: string
+        }>('/mining/upload-video', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 120000,
+        })
+
+        if (res.data) {
+          setActiveMediaFilename(res.data.media_filename)
+          setActiveVideoUrl(res.data.media_url)
+          setVideoTitle(res.data.media_title)
+          setVideoFile(null)
+
+          // Refresh uploaded videos list
+          api
+            .get<UploadedVideoInfo[]>('/mining/uploaded-videos')
+            .then((vRes) => {
+              if (vRes.data) setUploadedVideos(vRes.data)
+            })
+            .catch(() => {})
+
+          // Immediately start real-time SSE stream for Japanese audio transcription!
+          startSSEExtraction(
+            res.data.media_filename,
+            res.data.media_title,
+            startSec,
+            durationSec
+          )
+        }
+      } catch {
+        setSseRunning(false)
+        toast.error(
+          isIndo ? 'Gagal mengunggah file video' : 'Failed to upload video'
+        )
+      }
+      return
+    }
+
+    // Case B: User already has an uploaded video selected (e.g. Alqanime_StKana_02_1080p) -> start SSE directly!
+    if (activeMediaFilename) {
+      startSSEExtraction(
+        activeMediaFilename,
+        videoTitle || activeMediaFilename,
+        startSec,
+        durationSec
       )
       return
     }
 
-    // Also create a fast local blob URL for instant <video> playback in browser
-    const localBlobUrl = URL.createObjectURL(videoFile)
-    setUploadedVideoUrl(localBlobUrl)
-    setExtractingVideo(true)
+    toast.error(
+      isIndo
+        ? 'Pilih file video untuk diupload atau klik video yang sudah ada!'
+        : 'Please select a video file first!'
+    )
+  }
 
-    try {
-      const formData = new FormData()
-      formData.append('video', videoFile)
-      formData.append(
-        'title',
-        videoTitle.trim() || videoFile.name.replace(/\.[^/.]+$/, '')
-      )
-
-      const res = await api.post<VideoExtractionResult>(
-        '/mining/extract-video',
-        formData,
-        {
-          headers: { 'Content-Type': 'multipart/form-data' },
-          timeout: 180000, // Allow up to 3 mins for longer video Whisper ASR transcription
-        }
-      )
-
-      if (res.data) {
-        setUploadedMediaFilename(res.data.media_filename)
-        setUploadedVideoUrl(localBlobUrl || res.data.media_url)
-        setExtractedSrt(res.data.srt_content)
-        setExtractionMethod(res.data.extraction_method)
-        setCues(res.data.cues || [])
-        setActiveCueIndex(0)
-        setSelectedPreset({
-          id: res.data.media_filename,
-          title: res.data.media_title,
-          episode: `Original Video Voice (${res.data.extraction_method})`,
-          media_type: 'anime',
-          format: 'srt',
-          cover_accent: 'from-emerald-500/20 to-sky-500/10',
-          raw_content: res.data.srt_content,
-          cues: res.data.cues || [],
-        })
-        toast.success(
-          isIndo
-            ? `Berhasil mengekstrak ${res.data.cues.length} kalimat + timestamp & suara asli video!`
-            : `Extracted ${res.data.cues.length} timestamped sentences with original video voice!`
-        )
-      }
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to extract video subtitles'
-      toast.error(msg)
-    } finally {
-      setExtractingVideo(false)
-    }
+  // Grab current <video> player timestamp as startSec so user can scrub to any scene (e.g. 11:49) and extract from there!
+  const handleUseCurrentVideoTime = () => {
+    if (!videoPlayerRef.current) return
+    const cur = Math.floor(videoPlayerRef.current.currentTime)
+    setStartSec(cur)
+    const mm = String(Math.floor(cur / 60)).padStart(2, '0')
+    const ss = String(cur % 60).padStart(2, '0')
+    toast.success(
+      isIndo
+        ? `Waktu mulai ekstraksi diset ke posisi video saat ini (${mm}:${ss})`
+        : `Extraction start time set to current video position (${mm}:${ss})`
+    )
   }
 
   // Play the EXACT sentence timestamp on the Original Video Player (or original FFmpeg audio slice!)
-  const handlePlayOriginalCueTimestamp = async (cue: MediaCue, idx: number) => {
-    setActiveCueIndex(idx)
+  const handlePlayOriginalVideoCue = async (cue: MediaCue, idx: number) => {
+    setActiveVideoCueIdx(idx)
 
     if (segmentStopTimerRef.current) {
       window.clearInterval(segmentStopTimerRef.current)
       segmentStopTimerRef.current = null
     }
 
-    // 1. If the original video player is active on page, seek to start_time_ms and play original video + voice!
-    if (uploadedVideoUrl && videoPlayerRef.current) {
+    if (activeVideoUrl && videoPlayerRef.current) {
       const video = videoPlayerRef.current
-      const startSec = Math.max(0, cue.start_time_ms / 1000)
-      const endSec = Math.max(startSec + 1.2, cue.end_time_ms / 1000)
+      const startS = Math.max(0, cue.start_time_ms / 1000)
+      const endS = Math.max(startS + 1.0, cue.end_time_ms / 1000)
 
-      video.currentTime = startSec
+      video.currentTime = startS
       await video.play()
 
       segmentStopTimerRef.current = window.setInterval(() => {
         if (!videoPlayerRef.current) return
-        if (videoPlayerRef.current.currentTime >= endSec) {
+        if (videoPlayerRef.current.currentTime >= endS) {
           if (loopSentence) {
-            videoPlayerRef.current.currentTime = startSec
+            videoPlayerRef.current.currentTime = startS
             videoPlayerRef.current.play()
           } else {
             videoPlayerRef.current.pause()
@@ -266,22 +361,22 @@ export function Apps() {
       return
     }
 
-    // 2. If cue has a direct FFmpeg-sliced original audio URL from the uploaded video, play that original voice clip!
     if (cue.clip_audio_url) {
       await playOriginalMediaClip(cue.clip_audio_url)
-      return
     }
-
-    // 3. Fallback only for text-only mock presets without a video file
-    await speakJapaneseWithVoicevox(cue.sentence)
   }
 
-  const handleMineToDeck = async (cue: MediaCue, targetWord?: string) => {
+  const handleMineToDeck = async (
+    cue: MediaCue,
+    sourceTitle: string,
+    mediaFilename: string,
+    targetWord?: string
+  ) => {
     try {
       const res = await api.post('/mining/sentences', {
-        media_title: selectedPreset.title,
-        media_type: selectedPreset.media_type,
-        media_filename: uploadedMediaFilename,
+        media_title: sourceTitle || 'Anime Video Clip',
+        media_type: 'anime',
+        media_filename: mediaFilename,
         sentence: cue.sentence,
         translation: cue.translation || '',
         start_time_ms: cue.start_time_ms,
@@ -317,7 +412,7 @@ export function Apps() {
         }
       )
       if (res.data?.cues) {
-        setCues(res.data.cues)
+        setPresetCues(res.data.cues)
         setSelectedPreset({
           id: 'custom',
           title: customTitle || 'Custom Media Script',
@@ -328,7 +423,7 @@ export function Apps() {
           raw_content: customRaw,
           cues: res.data.cues,
         })
-        setActiveTab('miner')
+        setActiveTab('presets')
         toast.success(
           `Parsed ${res.data.total} timestamped lines & matched OpenJLPT N4/N3 vocabulary!`
         )
@@ -344,19 +439,24 @@ export function Apps() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${selectedPreset.title || 'extracted'}.srt`
+    a.download = `${videoTitle || 'japanese_extracted'}.srt`
     a.click()
   }
 
-  const activeCue = cues[activeCueIndex] || null
+  const activeVideoCue = videoCues[activeVideoCueIdx] || null
+  const formatMMSS = (secs: number) => {
+    const m = String(Math.floor(secs / 60)).padStart(2, '0')
+    const s = String(secs % 60).padStart(2, '0')
+    return `${m}:${s}`
+  }
 
   return (
     <>
       <Header>
         <div className='me-auto flex items-center gap-2'>
-          <Film className='h-5 w-5 text-violet-500' />
+          <Film className='h-5 w-5 text-emerald-500' />
           <span className='font-bold'>
-            Video Subtitle Extractor & Sentence Miner (Original Video Voice)
+            Real-Time SSE Japanese Video Extractor & Sentence Miner (Original Voice)
           </span>
         </div>
         <VoicevoxToolbar />
@@ -371,13 +471,13 @@ export function Apps() {
           <div>
             <h1 className='text-2xl font-bold tracking-tight'>
               {isIndo
-                ? 'Upload Video → Auto-Extract Timestamp, Subtitle & Suara Asli Video'
-                : 'Video Upload → Auto-Extract Sentence Timestamps, Subtitles & Original Voice'}
+                ? 'Upload Video → Live SSE Japanese Audio Scraper & Suara Asli Video'
+                : 'Upload Video → Live SSE Japanese Speech Scraper & Original Video Voice'}
             </h1>
             <p className='text-sm text-muted-foreground'>
               {isIndo
-                ? 'Ekstrak otomatis per kalimat dengan FFmpeg + Local Faster-Whisper, putar suara asli dari video, dan simpan potongan audio asli ke Flashcard SRS'
-                : 'Automatically extract sentence timestamps via FFmpeg + Local Faster-Whisper and study with the original video voice'}
+                ? 'Hanya menargetkan suara Bahasa Jepang (language=ja) dari video (meskipun video tanpa subtitle atau hardsub Indo), di-stream real-time via Server-Sent Events (SSE)'
+                : 'Targets only Japanese speech (language=ja) from video audio via real-time Server-Sent Events (SSE)'}
             </p>
           </div>
         </div>
@@ -387,13 +487,13 @@ export function Apps() {
             <TabsTrigger value='video-extractor' className='gap-1.5'>
               <Video className='h-3.5 w-3.5 text-emerald-500' />
               {isIndo
-                ? '1. Upload Video & Ekstrak Subtitle (Suara Asli)'
-                : '1. Upload Video & Auto-Extract (Original Voice)'}
+                ? `1. Ekstrak Bahasa Jepang dari Video via SSE (${videoCues.length})`
+                : `1. Video Japanese SSE Extractor (${videoCues.length})`}
             </TabsTrigger>
-            <TabsTrigger value='miner'>
+            <TabsTrigger value='presets'>
               {isIndo
-                ? `2. Daftar Kalimat & Timestamp (${cues.length})`
-                : `2. Timestamped Sentence Miner (${cues.length})`}
+                ? `2. Preset Subtitle & Lagu (${presetCues.length})`
+                : `2. Sample Anime & Song Presets (${presetCues.length})`}
             </TabsTrigger>
             <TabsTrigger value='parser'>
               {isIndo ? '3. Input Manual .SRT / .LRC' : '3. Manual .SRT / .LRC Parser'}
@@ -405,81 +505,218 @@ export function Apps() {
             </TabsTrigger>
           </TabsList>
 
-          {/* TAB 1: UPLOAD VIDEO -> AUTO EXTRACT SUBTITLE & ORIGINAL VOICE */}
+          {/* TAB 1: UPLOAD VIDEO + REAL-TIME SSE JAPANESE AUDIO EXTRACTOR */}
           <TabsContent value='video-extractor' className='space-y-4'>
             <Card className='border-2 border-emerald-500/40 bg-gradient-to-br from-emerald-500/5 via-background to-sky-500/5'>
-              <CardHeader>
+              <CardHeader className='pb-3'>
                 <CardTitle className='flex items-center gap-2 text-lg'>
-                  <Video className='h-5 w-5 text-emerald-500' />
+                  <Radio className='h-5 w-5 text-emerald-500' />
                   {isIndo
-                    ? 'Upload Video Anime / Klip Belajar (.mp4, .mkv, .webm, .mov)'
-                    : 'Upload Anime / Study Video (.mp4, .mkv, .webm, .mov)'}
+                    ? 'Ekstraktor Suara Bahasa Jepang (Faster-Whisper JA + Live SSE Stream)'
+                    : 'Japanese Speech Extractor (Faster-Whisper JA + Live SSE Stream)'}
                 </CardTitle>
                 <CardDescription>
                   {isIndo
-                    ? 'Sistem akan mengekstrak subtitle bawaan (jika ada) atau melakukan transkripsi AI lokal (Faster-Whisper offline) menjadi timestamp per kalimat, lalu memotong SUARA ASLI dari video tersebut untuk setiap flashcard!'
-                    : 'Extracts embedded softsubs or runs offline Faster-Whisper AI transcription, slicing the original video voice for every sentence!'}
+                    ? 'Mengabaikan subtitle bahasa Indonesia/Inggris dan langsung memindai suara percakapan Bahasa Jepang asli dari dalam video menggunakan AI Faster-Whisper lokal secara real-time (SSE).'
+                    : 'Ignores non-Japanese subtitles and transcribes Japanese dialogue directly from the video audio track via real-time SSE.'}
                 </CardDescription>
               </CardHeader>
               <CardContent className='space-y-4'>
-                <div className='grid gap-4 sm:grid-cols-3'>
-                  <div className='space-y-1.5'>
+                {/* Previously Uploaded Videos Quick Selector */}
+                {uploadedVideos.length > 0 && (
+                  <div className='rounded-lg border bg-muted/30 p-3'>
+                    <div className='mb-2 text-xs font-semibold text-muted-foreground'>
+                      {isIndo
+                        ? 'Video yang Sudah Tersimpan di Server Lokal (Klik untuk pilih tanpa perlu upload ulang):'
+                        : 'Saved Videos on Local Server (Click to select without re-uploading):'}
+                    </div>
+                    <div className='flex flex-wrap gap-2'>
+                      {uploadedVideos.map((v) => (
+                        <Button
+                          key={v.media_filename}
+                          size='sm'
+                          variant={
+                            activeMediaFilename === v.media_filename && !videoFile
+                              ? 'default'
+                              : 'outline'
+                          }
+                          className='h-8 text-xs'
+                          onClick={() => {
+                            setVideoFile(null)
+                            setActiveMediaFilename(v.media_filename)
+                            setActiveVideoUrl(v.media_url)
+                            setVideoTitle(v.media_title)
+                          }}
+                        >
+                          <Video className='mr-1.5 h-3.5 w-3.5' />
+                          {v.media_title} ({(v.size_bytes / (1024 * 1024)).toFixed(0)} MB)
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-5'>
+                  <div className='space-y-1.5 lg:col-span-2'>
                     <Label>
-                      {isIndo ? 'Pilih File Video / Audio' : 'Select Video / Audio File'}
+                      {isIndo
+                        ? 'Upload Video Baru (Atau gunakan video terpilih di atas)'
+                        : 'Upload New Video (Or use selected video above)'}
                     </Label>
                     <Input
                       type='file'
                       accept='video/*,audio/*,.mkv'
+                      disabled={sseRunning}
                       onChange={(e) => {
                         const f = e.target.files?.[0] || null
                         setVideoFile(f)
-                        if (f && !videoTitle) {
+                        if (f) {
                           setVideoTitle(f.name.replace(/\.[^/.]+$/, ''))
+                          setActiveVideoUrl(URL.createObjectURL(f))
+                          setVideoCues([])
                         }
                       }}
                     />
                   </div>
+
                   <div className='space-y-1.5'>
-                    <Label>
-                      {isIndo ? 'Judul Anime / Episode / Video' : 'Video / Episode Title'}
-                    </Label>
+                    <Label>{isIndo ? 'Judul Video / Episode' : 'Video Title'}</Label>
                     <Input
-                      placeholder='e.g., Sousou no Frieren Ep 02 Clip'
                       value={videoTitle}
+                      disabled={sseRunning}
                       onChange={(e) => setVideoTitle(e.target.value)}
+                      placeholder='e.g., Alqanime_StKana_02'
                     />
                   </div>
-                  <div className='flex items-end'>
-                    <Button
-                      onClick={handleUploadAndExtractVideo}
-                      disabled={extractingVideo || !videoFile}
-                      className='w-full bg-emerald-600 text-white hover:bg-emerald-700'
+
+                  <div className='space-y-1.5'>
+                    <div className='flex items-center justify-between'>
+                      <Label>
+                        {isIndo
+                          ? `Mulai Detik (${formatMMSS(startSec)})`
+                          : `Start Sec (${formatMMSS(startSec)})`}
+                      </Label>
+                      <button
+                        type='button'
+                        onClick={handleUseCurrentVideoTime}
+                        className='flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:underline dark:text-emerald-400'
+                        title='Ambil detik dari posisi player video di bawah saat ini'
+                      >
+                        <Crosshair className='h-3 w-3' />
+                        {isIndo ? 'Posisi Video' : 'From Player'}
+                      </button>
+                    </div>
+                    <Input
+                      type='number'
+                      min={0}
+                      step={10}
+                      value={startSec}
+                      disabled={sseRunning}
+                      onChange={(e) => setStartSec(Math.max(0, Number(e.target.value)))}
+                    />
+                  </div>
+
+                  <div className='space-y-1.5'>
+                    <Label>{isIndo ? 'Rentang Durasi Scraping' : 'Extraction Duration'}</Label>
+                    <select
+                      value={durationSec}
+                      disabled={sseRunning}
+                      onChange={(e) => setDurationSec(Number(e.target.value))}
+                      className='flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs'
                     >
-                      {extractingVideo ? (
-                        <>
-                          <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-                          {isIndo
-                            ? 'Mengekstrak Timestamp & Suara Asli...'
-                            : 'Extracting Timestamps & Voice...'}
-                        </>
-                      ) : (
-                        <>
-                          <Upload className='mr-2 h-4 w-4' />
-                          {isIndo
-                            ? 'Ekstrak Video Jadi Timestamp Per Kalimat'
-                            : 'Extract Video to Sentence Timestamps'}
-                        </>
-                      )}
-                    </Button>
+                      <option value={60}>1 Menit dari titik mulai (~8 dtk)</option>
+                      <option value={180}>3 Menit dari titik mulai (~18 dtk)</option>
+                      <option value={300}>5 Menit dari titik mulai (~30 dtk)</option>
+                      <option value={600}>10 Menit dari titik mulai</option>
+                      <option value={0}>Full Video (Seluruh Episode)</option>
+                    </select>
                   </div>
                 </div>
+
+                {/* Start / Stop SSE Action Buttons */}
+                <div className='flex flex-wrap items-center gap-3'>
+                  <Button
+                    onClick={handleUploadAndStartSSE}
+                    disabled={sseRunning || (!videoFile && !activeMediaFilename)}
+                    className='bg-emerald-600 text-white hover:bg-emerald-700'
+                  >
+                    {sseRunning ? (
+                      <>
+                        <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                        {isIndo
+                          ? `Sedang Scraping Bahasa Jepang via SSE (${sseProgress}%)...`
+                          : `Streaming Japanese Extraction via SSE (${sseProgress}%)...`}
+                      </>
+                    ) : (
+                      <>
+                        <Upload className='mr-2 h-4 w-4' />
+                        {isIndo
+                          ? `Mulai Scraping Bahasa Jepang via SSE (Mulai ${formatMMSS(startSec)})`
+                          : `Start Japanese SSE Extraction (From ${formatMMSS(startSec)})`}
+                      </>
+                    )}
+                  </Button>
+
+                  {sseRunning && (
+                    <Button
+                      variant='destructive'
+                      onClick={handleStopSSE}
+                    >
+                      <Square className='mr-1.5 h-3.5 w-3.5 fill-current' />
+                      {isIndo
+                        ? `Hentikan & Gunakan ${videoCues.length} Kalimat`
+                        : `Stop & Keep ${videoCues.length} Sentences`}
+                    </Button>
+                  )}
+                </div>
+
+                {/* LIVE SSE PROGRESS BAR & STATUS MONITOR */}
+                {(sseRunning || sseProgress > 0 || sseMessage) && (
+                  <div className='rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3.5'>
+                    <div className='mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs'>
+                      <div className='flex items-center gap-2 font-semibold'>
+                        <span
+                          className={`inline-block h-2.5 w-2.5 rounded-full ${
+                            sseRunning
+                              ? 'animate-ping bg-emerald-500'
+                              : 'bg-emerald-500'
+                          }`}
+                        />
+                        <span>
+                          {sseRunning
+                            ? 'SSE STREAMING AKTIF (Target: Bahasa Jepang / ja)'
+                            : 'SSE STREAMING SELESAI'}
+                        </span>
+                        {sseStage && (
+                          <Badge variant='outline' className='font-mono text-[10px]'>
+                            Stage: {sseStage}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className='font-mono font-bold text-emerald-600 dark:text-emerald-400'>
+                        {sseProgress}% • {videoCues.length} Kalimat Jepang Masuk
+                      </span>
+                    </div>
+
+                    <div className='h-2.5 w-full overflow-hidden rounded-full bg-secondary'>
+                      <div
+                        className='h-full bg-emerald-500 transition-all duration-300'
+                        style={{ width: `${Math.min(100, sseProgress)}%` }}
+                      />
+                    </div>
+
+                    <p className='mt-1.5 font-mono text-xs text-muted-foreground'>
+                      {sseMessage}
+                    </p>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
-            {/* Interactive Video Player + Synchronized Subtitle List */}
-            {uploadedVideoUrl && (
+            {/* Interactive Video Player + Live SSE Extracted Japanese Sentences */}
+            {activeVideoUrl && (
               <div className='grid grid-cols-1 gap-4 lg:grid-cols-12'>
-                {/* Left: Original Video Player with Live Subtitle Overlay */}
+                {/* Left: Original Video Player */}
                 <Card className='flex flex-col overflow-hidden lg:col-span-5'>
                   <CardHeader className='border-b bg-muted/30 p-3'>
                     <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -487,11 +724,9 @@ export function Apps() {
                         <Badge className='bg-emerald-600 text-white'>
                           ORIGINAL VIDEO VOICE
                         </Badge>
-                        {extractionMethod && (
-                          <Badge variant='outline' className='font-mono text-[11px]'>
-                            {extractionMethod}
-                          </Badge>
-                        )}
+                        <span className='line-clamp-1 text-xs font-semibold'>
+                          {videoTitle}
+                        </span>
                       </div>
                       <div className='flex items-center gap-1.5'>
                         <Button
@@ -499,7 +734,6 @@ export function Apps() {
                           size='sm'
                           className='h-7 text-xs'
                           onClick={() => setLoopSentence(!loopSentence)}
-                          title='Ulangi kalimat yang sedang dipilih secara otomatis (Shadowing Mode)'
                         >
                           <Repeat className='mr-1 h-3 w-3' />
                           {loopSentence ? 'Loop: ON' : 'Loop: OFF'}
@@ -522,334 +756,349 @@ export function Apps() {
                   <div className='relative bg-black'>
                     <video
                       ref={videoPlayerRef}
-                      src={uploadedVideoUrl}
+                      src={activeVideoUrl}
                       controls
                       className='max-h-[340px] w-full'
                       onTimeUpdate={(e) => {
                         const curMs = e.currentTarget.currentTime * 1000
-                        const matchIdx = cues.findIndex(
+                        const matchIdx = videoCues.findIndex(
                           (c) => curMs >= c.start_time_ms && curMs <= c.end_time_ms
                         )
-                        if (matchIdx !== -1 && matchIdx !== activeCueIndex) {
-                          setActiveCueIndex(matchIdx)
+                        if (matchIdx !== -1 && matchIdx !== activeVideoCueIdx) {
+                          setActiveVideoCueIdx(matchIdx)
                         }
                       }}
                     />
                   </div>
 
-                  {/* Live Subtitle Banner below Video */}
-                  {activeCue && (
-                    <CardContent className='space-y-1.5 border-t bg-muted/20 p-4'>
-                      <div className='flex items-center justify-between text-xs text-muted-foreground'>
-                        <span className='font-mono font-semibold text-emerald-600 dark:text-emerald-400'>
-                          [{activeCue.timestamp_label}]
-                        </span>
-                        <span>
-                          Kalimat #{activeCue.index} • {activeCue.n4_n3_count} Kosakata N4/N3
-                        </span>
-                      </div>
-                      <p className='text-lg font-bold'>{activeCue.sentence}</p>
-                      {activeCue.translation && (
-                        <p className='text-xs text-muted-foreground'>
-                          {tr(activeCue.translation)}
-                        </p>
-                      )}
-                      <div className='flex gap-2 pt-2'>
-                        <Button
-                          size='sm'
-                          variant='secondary'
-                          className='flex-1'
-                          onClick={() =>
-                            handlePlayOriginalCueTimestamp(activeCue, activeCueIndex)
-                          }
-                        >
-                          <Play className='mr-1.5 h-3.5 w-3.5 fill-current text-emerald-500' />
-                          {isIndo ? 'Putar Segmen Video Asli' : 'Play Video Segment'}
-                        </Button>
-                        <Button
-                          size='sm'
-                          className='flex-1'
-                          onClick={() => handleMineToDeck(activeCue)}
-                        >
-                          <PlusCircle className='mr-1.5 h-3.5 w-3.5' />
-                          {isIndo
-                            ? 'Simpan ke Flashcard (Suara Asli)'
-                            : 'Mine with Original Voice'}
-                        </Button>
-                      </div>
-                    </CardContent>
-                  )}
-                </Card>
-
-                {/* Right: Extracted Timestamped Sentences List */}
-                <Card className='flex flex-col lg:col-span-7'>
-                  <CardHeader className='border-b p-4 pb-3'>
-                    <CardTitle className='text-base'>
-                      {isIndo
-                        ? `Hasil Ekstraksi Timestamp Per Kalimat (${cues.length} Kalimat)`
-                        : `Extracted Sentence Timestamps (${cues.length} Sentences)`}
-                    </CardTitle>
-                    <CardDescription>
-                      {isIndo
-                        ? 'Klik tombol timestamp untuk memutar suara asli video pada kalimat tersebut, atau klik kosakata N4/N3 untuk menyimpannya beserta potongan suara asli video ke SRS Flashcard'
-                        : 'Click any timestamp to play the exact sentence in the original video voice'}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className='max-h-[480px] space-y-2.5 overflow-y-auto p-3'>
-                    {cues.map((cue, idx) => (
-                      <div
-                        key={`${cue.index}-${cue.start_time_ms}`}
-                        className={`rounded-xl border p-3 transition-all ${
-                          activeCueIndex === idx
-                            ? 'border-2 border-emerald-500 bg-emerald-500/5'
-                            : 'hover:border-muted-foreground/40'
-                        }`}
+                  <CardContent className='space-y-2 border-t bg-muted/20 p-4'>
+                    <div className='flex items-center justify-between'>
+                      <span className='text-xs text-muted-foreground'>
+                        {isIndo
+                          ? 'Tips: Geser video ke adegan mana saja lalu klik tombol di kanan:'
+                          : 'Tip: Scrub video to any scene and click:'}
+                      </span>
+                      <Button
+                        size='sm'
+                        variant='outline'
+                        className='h-7 text-xs'
+                        onClick={handleUseCurrentVideoTime}
                       >
-                        <div className='flex flex-col justify-between gap-2 sm:flex-row sm:items-start'>
-                          <div className='space-y-1'>
-                            <div className='flex flex-wrap items-center gap-2'>
-                              <Button
-                                size='sm'
-                                variant='secondary'
-                                className='h-7 gap-1.5 bg-emerald-500/15 font-mono text-xs text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
-                                onClick={() => handlePlayOriginalCueTimestamp(cue, idx)}
-                              >
-                                <Play className='h-3 w-3 fill-current' />
-                                [{cue.timestamp_label}]
-                              </Button>
+                        <Crosshair className='mr-1 h-3 w-3 text-emerald-500' />
+                        {isIndo
+                          ? 'Set Mulai SSE dari Detik Video Ini'
+                          : 'Set SSE Start from Current Time'}
+                      </Button>
+                    </div>
 
-                              {cue.clip_audio_url && (
-                                <Button
-                                  size='sm'
-                                  variant='outline'
-                                  className='h-7 gap-1 text-xs'
-                                  onClick={() => playOriginalMediaClip(cue.clip_audio_url!)}
-                                  title='Putar potongan file audio WAV asli dari video ini'
-                                >
-                                  <Volume2 className='h-3.5 w-3.5 text-emerald-500' />
-                                  {isIndo ? 'Suara Asli (.wav)' : 'Original Clip'}
-                                </Button>
-                              )}
-
-                              <Badge variant='outline' className='text-[11px]'>
-                                {cue.n4_n3_count} N4/N3
-                              </Badge>
-                            </div>
-
-                            <p className='text-base font-bold'>{cue.sentence}</p>
-                            {cue.translation && (
-                              <p className='text-xs text-muted-foreground'>
-                                {tr(cue.translation)}
-                              </p>
-                            )}
-                          </div>
-
+                    {activeVideoCue ? (
+                      <div className='mt-2 rounded-lg border bg-background p-3'>
+                        <div className='flex items-center justify-between text-xs text-muted-foreground'>
+                          <span className='font-mono font-semibold text-emerald-600 dark:text-emerald-400'>
+                            [{activeVideoCue.timestamp_label}]
+                          </span>
+                          <span>
+                            Kalimat #{activeVideoCue.index} • {activeVideoCue.n4_n3_count}{' '}
+                            Kosakata N4/N3
+                          </span>
+                        </div>
+                        <p className='mt-1 text-lg font-bold'>{activeVideoCue.sentence}</p>
+                        <div className='mt-2 flex gap-2'>
                           <Button
                             size='sm'
-                            className='shrink-0'
-                            onClick={() => handleMineToDeck(cue)}
+                            variant='secondary'
+                            className='flex-1'
+                            onClick={() =>
+                              handlePlayOriginalVideoCue(
+                                activeVideoCue,
+                                activeVideoCueIdx
+                              )
+                            }
+                          >
+                            <Play className='mr-1.5 h-3.5 w-3.5 fill-current text-emerald-500' />
+                            {isIndo ? 'Putar Segmen Video Asli' : 'Play Video Segment'}
+                          </Button>
+                          <Button
+                            size='sm'
+                            className='flex-1'
+                            onClick={() =>
+                              handleMineToDeck(
+                                activeVideoCue,
+                                videoTitle,
+                                activeMediaFilename
+                              )
+                            }
                           >
                             <PlusCircle className='mr-1.5 h-3.5 w-3.5' />
-                            {isIndo ? 'Mine + Suara Asli' : 'Mine Original Voice'}
+                            {isIndo ? 'Simpan + Suara Asli' : 'Mine + Original Voice'}
                           </Button>
                         </div>
+                      </div>
+                    ) : (
+                      <p className='text-xs text-muted-foreground'>
+                        {sseRunning
+                          ? 'Menunggu kalimat Bahasa Jepang pertama masuk dari stream SSE...'
+                          : 'Klik tombol "Mulai Scraping Bahasa Jepang via SSE" di atas untuk mulai mengekstrak kalimat Jepang dari video ini.'}
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
 
-                        {cue.matched_vocab && cue.matched_vocab.length > 0 && (
-                          <div className='mt-2 flex flex-wrap gap-1.5 border-t pt-2'>
-                            {cue.matched_vocab.map((tok) => (
-                              <div
-                                key={`${tok.vocab_id}-${tok.start_idx}`}
-                                className='flex items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs'
-                              >
-                                <Badge className='h-4 px-1 text-[10px]'>{tok.level}</Badge>
-                                <span className='font-bold'>{tok.word}</span>
-                                <span className='text-emerald-600 dark:text-emerald-400'>
-                                  ({tok.reading})
-                                </span>
-                                <span className='text-muted-foreground'>
-                                  {tr(tok.meanings.slice(0, 2).join(', '))}
-                                </span>
-                                <Button
-                                  variant='ghost'
-                                  size='icon'
-                                  className='h-5 w-5 text-emerald-600'
-                                  title={`Simpan "${tok.word}" dengan potongan suara asli video [${cue.timestamp_label}] ke SRS Flashcard`}
-                                  onClick={() => handleMineToDeck(cue, tok.word)}
-                                >
-                                  <PlusCircle className='h-3.5 w-3.5' />
-                                </Button>
-                              </div>
-                            ))}
-                          </div>
+                {/* Right: Live SSE Extracted Japanese Sentences List */}
+                <Card className='flex flex-col lg:col-span-7'>
+                  <CardHeader className='border-b p-4 pb-3'>
+                    <div className='flex items-center justify-between'>
+                      <div>
+                        <CardTitle className='text-base'>
+                          {isIndo
+                            ? `Kalimat Bahasa Jepang Hasil Scraping SSE (${videoCues.length} Kalimat)`
+                            : `Live SSE Extracted Japanese Sentences (${videoCues.length})`}
+                        </CardTitle>
+                        <CardDescription>
+                          {isIndo
+                            ? 'Kalimat muncul satu per satu secara real-time saat AI Faster-Whisper mendeteksi dialog Bahasa Jepang di video kamu'
+                            : 'Sentences appear one by one in real time via SSE as Faster-Whisper transcribes Japanese dialogue'}
+                        </CardDescription>
+                      </div>
+                      {sseRunning && (
+                        <Badge className='animate-pulse bg-emerald-600 text-white'>
+                          LIVE SSE...
+                        </Badge>
+                      )}
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className='max-h-[480px] space-y-2.5 overflow-y-auto p-3'>
+                    {videoCues.length === 0 ? (
+                      <div className='flex min-h-[260px] flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center'>
+                        {sseRunning ? (
+                          <>
+                            <Loader2 className='h-9 w-9 animate-spin text-emerald-500' />
+                            <h4 className='mt-3 font-bold'>
+                              {isIndo
+                                ? 'Sedang Memindai Dialog Bahasa Jepang via SSE...'
+                                : 'Scanning Japanese Dialogue via SSE...'}
+                            </h4>
+                            <p className='mt-1 max-w-md text-xs text-muted-foreground'>
+                              {sseMessage}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <Radio className='h-9 w-9 text-muted-foreground' />
+                            <h4 className='mt-3 font-bold'>
+                              {isIndo
+                                ? 'Belum Ada Kalimat yang Diekstrak dari Video Ini'
+                                : 'No Sentences Extracted Yet'}
+                            </h4>
+                            <p className='mt-1 max-w-md text-xs text-muted-foreground'>
+                              {isIndo
+                                ? 'Pilih detik mulai (atau geser video ke adegan percakapan lalu klik "Posisi Video") dan klik tombol hijau "Mulai Scraping Bahasa Jepang via SSE" di atas.'
+                                : 'Click "Start Japanese SSE Extraction" above to begin real-time Japanese speech extraction.'}
+                            </p>
+                          </>
                         )}
                       </div>
-                    ))}
+                    ) : (
+                      videoCues.map((cue, idx) => (
+                        <div
+                          key={`${cue.index}-${cue.start_time_ms}`}
+                          className={`rounded-xl border p-3 transition-all ${
+                            activeVideoCueIdx === idx
+                              ? 'border-2 border-emerald-500 bg-emerald-500/5'
+                              : 'hover:border-muted-foreground/40'
+                          }`}
+                        >
+                          <div className='flex flex-col justify-between gap-2 sm:flex-row sm:items-start'>
+                            <div className='space-y-1'>
+                              <div className='flex flex-wrap items-center gap-2'>
+                                <Button
+                                  size='sm'
+                                  variant='secondary'
+                                  className='h-7 gap-1.5 bg-emerald-500/15 font-mono text-xs text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                                  onClick={() => handlePlayOriginalVideoCue(cue, idx)}
+                                >
+                                  <Play className='h-3 w-3 fill-current' />
+                                  [{cue.timestamp_label}]
+                                </Button>
+
+                                {cue.clip_audio_url && (
+                                  <Button
+                                    size='sm'
+                                    variant='outline'
+                                    className='h-7 gap-1 text-xs'
+                                    onClick={() =>
+                                      playOriginalMediaClip(cue.clip_audio_url!)
+                                    }
+                                    title='Putar potongan file audio WAV asli dari video ini'
+                                  >
+                                    <Volume2 className='h-3.5 w-3.5 text-emerald-500' />
+                                    {isIndo ? 'Suara Asli (.wav)' : 'Original Clip'}
+                                  </Button>
+                                )}
+
+                                <Badge variant='outline' className='text-[11px]'>
+                                  {cue.n4_n3_count} N4/N3
+                                </Badge>
+                              </div>
+
+                              <p className='text-base font-bold'>{cue.sentence}</p>
+                            </div>
+
+                            <Button
+                              size='sm'
+                              className='shrink-0'
+                              onClick={() =>
+                                handleMineToDeck(
+                                  cue,
+                                  videoTitle,
+                                  activeMediaFilename
+                                )
+                              }
+                            >
+                              <PlusCircle className='mr-1.5 h-3.5 w-3.5' />
+                              {isIndo ? 'Mine + Suara Asli' : 'Mine Original Voice'}
+                            </Button>
+                          </div>
+
+                          {cue.matched_vocab && cue.matched_vocab.length > 0 && (
+                            <div className='mt-2 flex flex-wrap gap-1.5 border-t pt-2'>
+                              {cue.matched_vocab.map((tok) => (
+                                <div
+                                  key={`${tok.vocab_id}-${tok.start_idx}`}
+                                  className='flex items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs'
+                                >
+                                  <Badge className='h-4 px-1 text-[10px]'>
+                                    {tok.level}
+                                  </Badge>
+                                  <span className='font-bold'>{tok.word}</span>
+                                  <span className='text-emerald-600 dark:text-emerald-400'>
+                                    ({tok.reading})
+                                  </span>
+                                  <span className='text-muted-foreground'>
+                                    {tr(tok.meanings.slice(0, 2).join(', '))}
+                                  </span>
+                                  <Button
+                                    variant='ghost'
+                                    size='icon'
+                                    className='h-5 w-5 text-emerald-600'
+                                    title={`Simpan "${tok.word}" dengan potongan suara asli video [${cue.timestamp_label}] ke SRS Flashcard`}
+                                    onClick={() =>
+                                      handleMineToDeck(
+                                        cue,
+                                        videoTitle,
+                                        activeMediaFilename,
+                                        tok.word
+                                      )
+                                    }
+                                  >
+                                    <PlusCircle className='h-3.5 w-3.5' />
+                                  </Button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))
+                    )}
                   </CardContent>
                 </Card>
               </div>
             )}
-
-            {/* Starter Presets Section below Video Upload */}
-            <div className='pt-2'>
-              <h3 className='mb-2.5 text-sm font-semibold text-muted-foreground'>
-                {isIndo
-                  ? 'Atau Coba Preset Subtitle Anime & Lirik Lagu Bawaan:'
-                  : 'Or Explore Built-in Anime Subtitle & Song Lyric Presets:'}
-              </h3>
-              <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-                {presets.map((p) => (
-                  <Card
-                    key={p.id}
-                    onClick={() => handleSelectPreset(p)}
-                    className={`cursor-pointer bg-gradient-to-br ${p.cover_accent} transition-all hover:border-violet-500/60`}
-                  >
-                    <CardHeader className='p-4 pb-2'>
-                      <div className='flex items-center justify-between'>
-                        <Badge variant='secondary' className='gap-1 text-xs'>
-                          {p.media_type === 'music' ? (
-                            <Music className='h-3 w-3 text-pink-500' />
-                          ) : (
-                            <Film className='h-3 w-3 text-violet-500' />
-                          )}
-                          {p.format.toUpperCase()}
-                        </Badge>
-                        <span className='text-xs font-medium text-muted-foreground'>
-                          {p.cues.length} Cues
-                        </span>
-                      </div>
-                      <CardTitle className='mt-1.5 line-clamp-1 text-base'>
-                        {p.title}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className='p-4 pt-0 text-xs text-muted-foreground'>
-                      {p.episode}
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
           </TabsContent>
 
-          {/* TAB 2: SENTENCE MINER LIST */}
-          <TabsContent value='miner' className='space-y-3'>
-            {cues.map((cue, idx) => (
-              <Card
-                key={`${cue.index}-${cue.start_time_ms}`}
-                className={`transition-all ${
-                  activeCueIndex === idx
-                    ? 'border-emerald-500 bg-emerald-500/5'
-                    : 'hover:border-muted-foreground/30'
-                }`}
-              >
-                <CardContent className='p-4'>
-                  <div className='flex flex-col justify-between gap-3 sm:flex-row sm:items-start'>
-                    <div className='space-y-2'>
-                      <div className='flex flex-wrap items-center gap-2'>
-                        <Button
-                          size='sm'
-                          variant='secondary'
-                          className='h-7 gap-1.5 bg-emerald-500/15 font-mono text-xs text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
-                          onClick={() => handlePlayOriginalCueTimestamp(cue, idx)}
-                        >
-                          <Play className='h-3 w-3 fill-current' />
-                          [{cue.timestamp_label}]
-                        </Button>
+          {/* TAB 2: SAMPLE ANIME & SONG PRESETS */}
+          <TabsContent value='presets' className='space-y-4'>
+            <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
+              {presets.map((p) => (
+                <Card
+                  key={p.id}
+                  onClick={() => {
+                    setSelectedPreset(p)
+                    setPresetCues(p.cues)
+                  }}
+                  className={`cursor-pointer bg-gradient-to-br ${p.cover_accent} transition-all hover:border-violet-500/60 ${
+                    selectedPreset?.id === p.id
+                      ? 'border-2 border-violet-500 shadow-sm'
+                      : ''
+                  }`}
+                >
+                  <CardHeader className='p-4 pb-2'>
+                    <div className='flex items-center justify-between'>
+                      <Badge variant='secondary' className='gap-1 text-xs'>
+                        {p.media_type === 'music' ? (
+                          <Music className='h-3 w-3 text-pink-500' />
+                        ) : (
+                          <Film className='h-3 w-3 text-violet-500' />
+                        )}
+                        {p.format.toUpperCase()}
+                      </Badge>
+                      <span className='text-xs font-medium text-muted-foreground'>
+                        {p.cues.length} Cues
+                      </span>
+                    </div>
+                    <CardTitle className='mt-1.5 line-clamp-1 text-base'>
+                      {p.title}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className='p-4 pt-0 text-xs text-muted-foreground'>
+                    {p.episode}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
 
-                        <Badge variant='outline' className='text-xs'>
-                          <Sparkles className='mr-1 h-3 w-3 text-emerald-500' />
-                          {cue.n4_n3_count} N4/N3 Terms Matched
-                        </Badge>
-
-                        <Badge
-                          variant='outline'
-                          className='border-emerald-500/40 text-xs text-emerald-600 dark:text-emerald-400'
-                        >
-                          OpenJLPT Coverage: {cue.coverage_rate.toFixed(0)}%
-                        </Badge>
+            <div className='space-y-3'>
+              {presetCues.map((cue) => (
+                <Card key={`${cue.index}-${cue.start_time_ms}`}>
+                  <CardContent className='p-4'>
+                    <div className='flex flex-col justify-between gap-3 sm:flex-row sm:items-start'>
+                      <div className='space-y-2'>
+                        <div className='flex flex-wrap items-center gap-2'>
+                          <Badge variant='secondary' className='font-mono text-xs'>
+                            [{cue.timestamp_label}]
+                          </Badge>
+                          <Badge variant='outline' className='text-xs'>
+                            <Sparkles className='mr-1 h-3 w-3 text-emerald-500' />
+                            {cue.n4_n3_count} N4/N3 Terms Matched
+                          </Badge>
+                        </div>
+                        <p className='text-lg font-bold tracking-wide'>{cue.sentence}</p>
+                        {cue.translation && (
+                          <p className='text-sm text-muted-foreground'>
+                            {tr(cue.translation)}
+                          </p>
+                        )}
                       </div>
 
-                      <p className='text-lg font-bold tracking-wide'>{cue.sentence}</p>
-                      {cue.translation && (
-                        <p className='text-sm text-muted-foreground'>
-                          {tr(cue.translation)}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className='flex shrink-0 items-center gap-2'>
-                      {cue.clip_audio_url ? (
+                      <div className='flex shrink-0 items-center gap-2'>
                         <Button
                           variant='outline'
                           size='sm'
-                          onClick={() => playOriginalMediaClip(cue.clip_audio_url!)}
-                        >
-                          <Volume2 className='mr-1.5 h-3.5 w-3.5 text-emerald-500' />
-                          {isIndo ? 'Suara Asli Video' : 'Original Voice'}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant='outline'
-                          size='sm'
-                          onClick={() => handlePlayOriginalCueTimestamp(cue, idx)}
+                          onClick={() => speakJapaneseWithVoicevox(cue.sentence)}
                         >
                           <Volume2 className='mr-1.5 h-3.5 w-3.5 text-violet-500' />
-                          {isIndo ? 'Putar Audio' : 'Play Audio'}
+                          Play Audio
                         </Button>
-                      )}
-                      <Button size='sm' onClick={() => handleMineToDeck(cue)}>
-                        <PlusCircle className='mr-1.5 h-3.5 w-3.5' />
-                        Mine Sentence
-                      </Button>
-                    </div>
-                  </div>
-
-                  {cue.matched_vocab && cue.matched_vocab.length > 0 && (
-                    <div className='mt-3 border-t pt-3'>
-                      <div className='mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground'>
-                        Automated OpenJLPT Vocabulary Matches:
-                      </div>
-                      <div className='flex flex-wrap gap-2'>
-                        {cue.matched_vocab.map((tok) => (
-                          <div
-                            key={`${tok.vocab_id}-${tok.start_idx}`}
-                            className='flex items-center gap-2 rounded-lg border bg-background px-2.5 py-1.5 text-xs shadow-2xs'
-                          >
-                            <Badge
-                              variant={
-                                tok.level === 'N4' || tok.level === 'N3'
-                                  ? 'default'
-                                  : 'secondary'
-                              }
-                              className='h-4 px-1 text-[10px]'
-                            >
-                              {tok.level}
-                            </Badge>
-                            <div>
-                              <span className='font-bold'>{tok.word}</span>{' '}
-                              <span className='text-emerald-600 dark:text-emerald-400'>
-                                ({tok.reading})
-                              </span>
-                              <span className='ml-1.5 text-muted-foreground'>
-                                {tr(tok.meanings.slice(0, 2).join(', '))}
-                              </span>
-                            </div>
-                            <Button
-                              variant='ghost'
-                              size='icon'
-                              className='h-6 w-6 text-emerald-600'
-                              title={`Mine "${tok.word}" with this sentence & original timestamp to SRS deck`}
-                              onClick={() => handleMineToDeck(cue, tok.word)}
-                            >
-                              <PlusCircle className='h-3.5 w-3.5' />
-                            </Button>
-                          </div>
-                        ))}
+                        <Button
+                          size='sm'
+                          onClick={() =>
+                            handleMineToDeck(
+                              cue,
+                              selectedPreset?.title || 'Anime Preset',
+                              ''
+                            )
+                          }
+                        >
+                          <PlusCircle className='mr-1.5 h-3.5 w-3.5' />
+                          Mine Sentence
+                        </Button>
                       </div>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
           </TabsContent>
 
           {/* TAB 3: MANUAL PARSER */}
