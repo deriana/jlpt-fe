@@ -46,6 +46,7 @@ import {
   api,
   type Deck,
   type Flashcard,
+  playOriginalMediaClip,
   speakJapaneseWithVoicevox,
   useAppLanguage,
 } from '@/lib/jlpt-api'
@@ -584,16 +585,25 @@ export function Tasks() {
                           className='h-7 gap-1.5 bg-emerald-500/15 text-xs text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
                           onClick={(e) => {
                             e.stopPropagation()
-                            speakJapaneseWithVoicevox(
-                              currentCard.context_sentence || currentCard.front_kanji
-                            )
-                            toast.info(
-                              `Playing synced media timestamp [${currentCard.timestamp_label}]`
-                            )
+                            if (currentCard.media_audio_url) {
+                              playOriginalMediaClip(currentCard.media_audio_url)
+                              toast.info(
+                                `Playing original video voice [${currentCard.timestamp_label}]`
+                              )
+                            } else {
+                              speakJapaneseWithVoicevox(
+                                currentCard.context_sentence || currentCard.front_kanji
+                              )
+                              toast.info(
+                                `Playing synced media timestamp [${currentCard.timestamp_label}]`
+                              )
+                            }
                           }}
                         >
                           <Clock className='h-3 w-3' />
-                          Play Timestamp [{currentCard.timestamp_label}]
+                          {currentCard.media_audio_url
+                            ? `Suara Asli Video [${currentCard.timestamp_label}]`
+                            : `Play Timestamp [${currentCard.timestamp_label}]`}
                         </Button>
                       )}
                       <Button
@@ -602,11 +612,15 @@ export function Tasks() {
                         className='h-7 gap-1'
                         onClick={(e) => {
                           e.stopPropagation()
-                          speakJapaneseWithVoicevox(currentCard.front_kanji)
+                          if (currentCard.media_audio_url) {
+                            playOriginalMediaClip(currentCard.media_audio_url)
+                          } else {
+                            speakJapaneseWithVoicevox(currentCard.front_kanji)
+                          }
                         }}
                       >
                         <Volume2 className='h-3.5 w-3.5 text-violet-500' />
-                        VOICEVOX Word
+                        {currentCard.media_audio_url ? 'Suara Asli' : 'Audio Word'}
                       </Button>
                     </div>
                   </CardHeader>
@@ -662,11 +676,21 @@ export function Tasks() {
                                 className='h-6 px-2 text-xs'
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  speakJapaneseWithVoicevox(currentCard.context_sentence)
+                                  if (currentCard.media_audio_url) {
+                                    playOriginalMediaClip(currentCard.media_audio_url)
+                                  } else {
+                                    speakJapaneseWithVoicevox(currentCard.context_sentence)
+                                  }
                                 }}
                               >
                                 <Volume2 className='mr-1 h-3.5 w-3.5 text-violet-500' />
-                                {isIndo ? 'Putar Suara Kalimat' : 'Play Sentence Audio'}
+                                {currentCard.media_audio_url
+                                  ? isIndo
+                                    ? 'Putar Suara Asli Video'
+                                    : 'Play Original Video Voice'
+                                  : isIndo
+                                    ? 'Putar Suara Kalimat'
+                                    : 'Play Sentence Audio'}
                               </Button>
                             </div>
                             <p className='mt-1.5 text-base font-semibold'>

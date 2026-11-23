@@ -143,9 +143,19 @@ export interface MediaCue {
   timestamp_label: string
   sentence: string
   translation?: string
+  clip_audio_url?: string
   matched_vocab: MatchedVocabToken[]
   n4_n3_count: number
   coverage_rate: number
+}
+
+export interface VideoExtractionResult {
+  media_filename: string
+  media_title: string
+  media_url: string
+  extraction_method: string
+  srt_content: string
+  cues: MediaCue[]
 }
 
 export interface MediaPreset {
@@ -490,6 +500,21 @@ async function playWavUrlWithLipSync(
 
   audio.onended = cleanup
   audio.onerror = cleanup
+  await audio.play()
+}
+
+// Plays a sliced original audio clip from an uploaded video (NOT VOICEVOX)
+export async function playOriginalMediaClip(audioUrl: string): Promise<void> {
+  if (!audioUrl) return
+  if (activeAudio) {
+    activeAudio.pause()
+    activeAudio = null
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel()
+  }
+  const audio = new Audio(audioUrl)
+  activeAudio = audio
   await audio.play()
 }
 
