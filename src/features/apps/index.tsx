@@ -190,12 +190,21 @@ export function Apps() {
           }
           es.close()
           eventSourceRef.current = null
-          toast.success(
-            data.message ||
-              (isIndo
-                ? 'Ekstraksi kalimat Bahasa Jepang selesai!'
-                : 'Japanese sentence extraction complete!')
-          )
+          if (data.no_speech) {
+            toast.warning(
+              data.message ||
+                (isIndo
+                  ? 'Tidak ditemukan suara Bahasa Jepang pada rentang detik ini. Ekstraksi dihentikan otomatis.'
+                  : 'No Japanese speech detected in this time range. Stopped automatically.')
+            )
+          } else {
+            toast.success(
+              data.message ||
+                (isIndo
+                  ? 'Ekstraksi kalimat Bahasa Jepang selesai!'
+                  : 'Japanese sentence extraction complete!')
+            )
+          }
         } else if (data.type === 'error') {
           setSseRunning(false)
           es.close()
@@ -943,6 +952,11 @@ export function Apps() {
                               </div>
 
                               <p className='text-base font-bold'>{cue.sentence}</p>
+                              {cue.translation && (
+                                <p className='text-xs font-medium text-emerald-600 dark:text-emerald-400'>
+                                  🇮🇩 {tr(cue.translation)}
+                                </p>
+                              )}
                             </div>
 
                             <Button
