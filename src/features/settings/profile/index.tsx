@@ -30,7 +30,7 @@ import {
   setSelectedVoiceId,
   getConfiguredVoicevoxUrl,
   setConfiguredVoicevoxUrl,
-  probeWindowsVoicevoxDirect,
+  fetchVoicevoxStatus,
   speakJapaneseWithVoicevox,
 } from '@/lib/jlpt-api'
 
@@ -66,7 +66,7 @@ export function SettingsProfile() {
       const [uRes, hRes, directProbe] = await Promise.all([
         api.get<UserProfile>('/auth/me'),
         api.get('/health'),
-        probeWindowsVoicevoxDirect(),
+        fetchVoicevoxStatus(),
       ])
       if (uRes.data) {
         setProfile(uRes.data)

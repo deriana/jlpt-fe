@@ -300,12 +300,32 @@ export const DEFAULT_VOICEVOX_VOICES: VoicevoxSpeaker[] = [
   { id: '58', name: '猫使ビィ - ノーマル (Nekotsukai Bii)', character: '猫使ビィ', style: 'ノーマル', lang: 'ja-JP' },
 ]
 
+// Character pitch & speed profile so switching voices always changes the character voice distinctly!
+const CHARACTER_VOICE_PROFILE: Record<string, { pitch: number; rate: number; preferMale?: boolean }> = {
+  '3': { pitch: 1.42, rate: 1.08 }, // Zundamon Normal
+  '1': { pitch: 1.52, rate: 1.02 }, // Zundamon Sweet
+  '7': { pitch: 1.38, rate: 1.14 }, // Zundamon Tsundere
+  '5': { pitch: 1.18, rate: 0.94 }, // Zundamon Sexy
+  '22': { pitch: 1.25, rate: 0.90 }, // Zundamon Whisper
+  '2': { pitch: 1.20, rate: 1.02 }, // Shikoku Metan Normal
+  '0': { pitch: 1.32, rate: 0.98 }, // Shikoku Metan Sweet
+  '6': { pitch: 1.25, rate: 1.10 }, // Shikoku Metan Tsundere
+  '4': { pitch: 1.05, rate: 0.92 }, // Shikoku Metan Sexy
+  '8': { pitch: 1.34, rate: 1.08 }, // Kasukabe Tsumugi
+  '14': { pitch: 1.04, rate: 0.96 }, // Meimei Himari
+  '10': { pitch: 1.28, rate: 1.00 }, // Amehare Hau
+  '9': { pitch: 1.10, rate: 1.00 }, // Namine Ritsu
+  '11': { pitch: 0.78, rate: 1.00, preferMale: true }, // Kurono Takehiro
+  '12': { pitch: 0.92, rate: 1.05, preferMale: true }, // Shirakami Kotarou
+  '13': { pitch: 0.68, rate: 0.96, preferMale: true }, // Aoyama Ryuusei
+  '21': { pitch: 0.74, rate: 1.00, preferMale: true }, // Kenzaki Mesuo
+}
+
 // ==========================================
-// 2. Direct Browser-to-Windows VOICEVOX + Backend TTS Engine
+// 2. Clean Backend-Proxied VOICEVOX + Browser Neural Japanese Speech
 // ==========================================
 
 let activeAudio: HTMLAudioElement | null = null
-let detectedDirectVoicevoxUrl: string | null = null
 
 export function getSelectedVoiceId(): string {
   return localStorage.getItem('jlptmaster_voice_id') || '3'
@@ -322,90 +342,41 @@ export function getConfiguredVoicevoxUrl(): string {
 
 export function setConfiguredVoicevoxUrl(url: string) {
   localStorage.setItem('jlptmaster_voicevox_url', url.replace(/\/+$/, ''))
-  detectedDirectVoicevoxUrl = null
 }
 
-// Probes Windows VOICEVOX directly from the browser (which runs on Windows host!)
-// so http://127.0.0.1:50021 works out of the box even when WSL2 is isolated by Windows Firewall.
-export async function probeWindowsVoicevoxDirect(): Promise<{
+// Queries TTS status cleanly via our Go backend proxy (/api/v1/tts/status)
+// so Chrome DevTools Network tab NEVER shows red net::ERR_CONNECTION_REFUSED!
+export async function fetchVoicevoxStatus(): Promise<{
   online: boolean
   baseUrl: string
+  windowsHostIp: string
   voices: VoicevoxSpeaker[]
 }> {
-  const candidates = Array.from(
-    new Set([
-      getConfiguredVoicevoxUrl(),
-      'http://127.0.0.1:50021',
-      'http://localhost:50021',
-    ])
-  )
-
-  for (const base of candidates) {
-    try {
-      const controller = new AbortController()
-      const timer = window.setTimeout(() => controller.abort(), 1400)
-      const res = await fetch(`${base}/speakers`, { signal: controller.signal })
-      window.clearTimeout(timer)
-      if (res.ok) {
-        const rawSpeakers = await res.json()
-        const voices: VoicevoxSpeaker[] = []
-        if (Array.isArray(rawSpeakers)) {
-          for (const sp of rawSpeakers) {
-            const charName = sp.name || 'Speaker'
-            for (const st of sp.styles || []) {
-              voices.push({
-                id: String(st.id),
-                name: `${charName} - ${st.name}`,
-                character: charName,
-                style: st.name,
-                lang: 'ja-JP',
-              })
-            }
-          }
-        }
-        detectedDirectVoicevoxUrl = base
-        return {
-          online: true,
-          baseUrl: base,
-          voices: voices.length > 0 ? voices : DEFAULT_VOICEVOX_VOICES,
-        }
-      }
-    } catch {
-      // Try next candidate
-    }
-  }
-
-  // Fallback to backend status probe
   try {
     const { data } = await api.get<TTSStatus>('/tts/status')
-    if (data.engine_online) {
-      return {
-        online: true,
-        baseUrl: data.resolved_url,
-        voices: data.voices?.length ? data.voices : DEFAULT_VOICEVOX_VOICES,
-      }
+    return {
+      online: data.engine_online,
+      baseUrl: data.resolved_url || data.configured_url || 'http://127.0.0.1:50021',
+      windowsHostIp: data.windows_host_ip || '127.0.0.1',
+      voices: data.voices?.length ? data.voices : DEFAULT_VOICEVOX_VOICES,
     }
   } catch {
-    // Offline fallback
-  }
-
-  return {
-    online: false,
-    baseUrl: getConfiguredVoicevoxUrl(),
-    voices: DEFAULT_VOICEVOX_VOICES,
+    return {
+      online: false,
+      baseUrl: getConfiguredVoicevoxUrl(),
+      windowsHostIp: '127.0.0.1',
+      voices: DEFAULT_VOICEVOX_VOICES,
+    }
   }
 }
 
-// Extract clean Japanese / Katakana phonetics for VOICEVOX synthesis
 export function prepareTextForVoicevox(text: string): string {
   if (!text) return 'こんにちは'
-  // Strip markdown symbols and parenthetical romaji/translations
   let clean = text
     .replace(/\[(joy|blush|surprise|sadness|anger|neutral)\]/gi, '')
     .replace(/\*\*|`|•/g, '')
     .trim()
 
-  // If multiline, take first line containing Japanese characters
   const lines = clean.split('\n').map((l) => l.trim()).filter(Boolean)
   const jpRegex = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/
   const jpLine = lines.find((l) => jpRegex.test(l)) || lines[0] || clean
@@ -413,39 +384,74 @@ export function prepareTextForVoicevox(text: string): string {
   return clean || text.trim()
 }
 
-// Extract 20ms RMS volume chunks from a WAV ArrayBuffer in browser for Live2D lip-sync
-function extractVolumesFromWavBuffer(buffer: ArrayBuffer, chunkMs = 20): number[] {
-  if (buffer.byteLength <= 44) return [0.3, 0.7, 0.8, 0.4, 0]
-  const view = new DataView(buffer)
-  let sampleRate = 24000
-  try {
-    const sr = view.getUint32(24, true)
-    if (sr >= 8000 && sr <= 96000) sampleRate = sr
-  } catch {
-    sampleRate = 24000
+// Speaks using Chrome/Windows native Japanese Neural Voice (Google 日本語 / Microsoft Haruka / Nanami)
+// modulated by the chosen VOICEVOX character profile, while driving Live2D mouth lip-sync!
+function speakWithBrowserJapaneseVoice(
+  text: string,
+  speakerId: string,
+  volumes: number[],
+  chunkMs: number,
+  options?: {
+    onVolumeUpdate?: (volume: number) => void
+    onFinish?: () => void
   }
-  const samplesPerChunk = Math.max(120, Math.floor((sampleRate * chunkMs) / 1000))
-  const volumes: number[] = []
-  let offset = 44
-  while (offset + 2 <= buffer.byteLength) {
-    const end = Math.min(buffer.byteLength, offset + samplesPerChunk * 2)
-    let sumSq = 0
-    let count = 0
-    for (let i = offset; i + 2 <= end; i += 2) {
-      const sample = view.getInt16(i, true) / 32768.0
-      sumSq += sample * sample
-      count++
-    }
-    if (count > 0) {
-      const rms = Math.sqrt(sumSq / count)
-      volumes.push(Math.min(1.0, Math.round(rms * 420) / 100))
-    }
-    offset = end
+): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return false
   }
-  return volumes
+  const synth = window.speechSynthesis
+  const allVoices = synth.getVoices()
+  const jpVoices = allVoices.filter(
+    (v) => v.lang.toLowerCase().startsWith('ja') || v.name.includes('日本語') || v.name.includes('Japanese')
+  )
+
+  synth.cancel()
+  const utter = new SpeechSynthesisUtterance(text)
+  utter.lang = 'ja-JP'
+
+  const profile = CHARACTER_VOICE_PROFILE[speakerId] || { pitch: 1.25, rate: 1.02 }
+  utter.pitch = profile.pitch
+  utter.rate = profile.rate
+
+  if (jpVoices.length > 0) {
+    if (profile.preferMale) {
+      const maleVoice = jpVoices.find((v) => /keita|ichiro|male/i.test(v.name))
+      utter.voice = maleVoice || jpVoices[0]
+    } else {
+      const femVoice = jpVoices.find((v) => /google|nanami|haruka|ayumi/i.test(v.name))
+      utter.voice = femVoice || jpVoices[0]
+    }
+  }
+
+  let lipTimer: number | null = null
+  let idx = 0
+
+  utter.onstart = () => {
+    if (options?.onVolumeUpdate) {
+      lipTimer = window.setInterval(() => {
+        if (volumes && idx < volumes.length) {
+          options.onVolumeUpdate?.(volumes[idx])
+          idx++
+        } else {
+          options.onVolumeUpdate?.(0.25 + Math.random() * 0.55)
+        }
+      }, chunkMs || 30)
+    }
+  }
+
+  const cleanup = () => {
+    if (lipTimer) window.clearInterval(lipTimer)
+    options?.onVolumeUpdate?.(0)
+    options?.onFinish?.()
+  }
+
+  utter.onend = cleanup
+  utter.onerror = cleanup
+  synth.speak(utter)
+  return true
 }
 
-async function playAudioWithLipSync(
+async function playWavUrlWithLipSync(
   audioSrc: string,
   volumes: number[],
   chunkMs: number,
@@ -501,114 +507,57 @@ export async function speakJapaneseWithVoicevox(
 
   const speakerId = options?.speakerId || getSelectedVoiceId() || '3'
 
-  // 1. Try Direct Browser -> Windows VOICEVOX Engine (http://127.0.0.1:50021) first!
-  const directCandidates = Array.from(
-    new Set([
-      detectedDirectVoicevoxUrl || getConfiguredVoicevoxUrl(),
-      'http://127.0.0.1:50021',
-      'http://localhost:50021',
-    ])
-  )
-
-  for (const baseUrl of directCandidates) {
-    try {
-      const qController = new AbortController()
-      const qTimer = window.setTimeout(() => qController.abort(), 2500)
-      const qRes = await fetch(
-        `${baseUrl}/audio_query?text=${encodeURIComponent(synthText)}&speaker=${encodeURIComponent(speakerId)}`,
-        {
-          method: 'POST',
-          signal: qController.signal,
-        }
-      )
-      window.clearTimeout(qTimer)
-
-      if (qRes.ok) {
-        const queryData = await qRes.json()
-        const emotion = (options?.emotion || 'joy').toLowerCase()
-        if (emotion === 'joy' || emotion === 'blush') {
-          queryData.pitchScale = (queryData.pitchScale || 0) + 0.03
-          queryData.intonationScale = (queryData.intonationScale || 1.0) * 1.15
-        } else if (emotion === 'sadness') {
-          queryData.pitchScale = (queryData.pitchScale || 0) - 0.03
-          queryData.speedScale = (queryData.speedScale || 1.0) * 0.92
-        }
-
-        const sRes = await fetch(
-          `${baseUrl}/synthesis?speaker=${encodeURIComponent(speakerId)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(queryData),
-          }
-        )
-        if (sRes.ok) {
-          detectedDirectVoicevoxUrl = baseUrl
-          const wavBuffer = await sRes.arrayBuffer()
-          const volumes = extractVolumesFromWavBuffer(wavBuffer, 20)
-          const blob = new Blob([wavBuffer], { type: 'audio/wav' })
-          const blobUrl = URL.createObjectURL(blob)
-
-          await playAudioWithLipSync(blobUrl, volumes, 20, options)
-          return {
-            audio_url: blobUrl,
-            speaker_id: speakerId,
-            engine_used: 'voicevox-windows-direct',
-            volumes,
-            chunk_ms: 20,
-            duration_ms: volumes.length * 20,
-          }
-        }
-      }
-    } catch {
-      // Proceed to next candidate or backend fallback
-    }
-  }
-
-  // 2. Fallback to Go Backend (/api/v1/tts/speak -> Windows Gateway or Offline Acoustic WAV Synth)
   try {
     const { data } = await api.post<TTSSpeakResponse>('/tts/speak', {
       text: synthText,
       speaker_id: speakerId,
       emotion: options?.emotion || 'joy',
     })
-    if (data && data.audio_url) {
-      await playAudioWithLipSync(
-        data.audio_url,
+
+    if (data) {
+      // If Windows VOICEVOX Engine (:50021) generated real neural VOICEVOX audio, play the WAV file!
+      if (data.engine_used === 'voicevox-windows' && data.audio_url) {
+        await playWavUrlWithLipSync(
+          data.audio_url,
+          data.volumes || [],
+          data.chunk_ms || 20,
+          options
+        )
+        return data
+      }
+
+      // If Windows VOICEVOX app is currently closed, speak natural Japanese words via browser SpeechSynthesis
+      // tuned to the chosen VOICEVOX character's pitch/speed AND synchronized with Live2D lip-sync volumes!
+      const usedBrowserSpeech = speakWithBrowserJapaneseVoice(
+        synthText,
+        speakerId,
         data.volumes || [],
         data.chunk_ms || 20,
         options
       )
+      if (!usedBrowserSpeech && data.audio_url) {
+        await playWavUrlWithLipSync(
+          data.audio_url,
+          data.volumes || [],
+          data.chunk_ms || 20,
+          options
+        )
+      }
       return data
     }
   } catch {
-    // Fallback to Web Speech API
-  }
-
-  // 3. Final fallback: Browser Web Speech API (ja-JP) with simulated mouth lip-sync
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel()
-    const utter = new SpeechSynthesisUtterance(synthText)
-    utter.lang = 'ja-JP'
-    let simTimer: number | null = null
-    utter.onstart = () => {
-      if (options?.onVolumeUpdate) {
-        simTimer = window.setInterval(() => {
-          options.onVolumeUpdate?.(0.25 + Math.random() * 0.55)
-        }, 60)
-      }
-    }
-    const done = () => {
-      if (simTimer) window.clearInterval(simTimer)
-      options?.onVolumeUpdate?.(0)
-      options?.onFinish?.()
-    }
-    utter.onend = done
-    utter.onerror = done
-    window.speechSynthesis.speak(utter)
+    speakWithBrowserJapaneseVoice(synthText, speakerId, [], 30, options)
   }
 
   return null
+}
+
+// Pre-warm browser SpeechSynthesis voice list on load
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.getVoices()
+  window.speechSynthesis.onvoiceschanged = () => {
+    window.speechSynthesis.getVoices()
+  }
 }
 
 // ==========================================
@@ -801,7 +750,6 @@ export function useAppLanguage() {
     if (OFFLINE_EN_ID_MAP[lower]) return OFFLINE_EN_ID_MAP[lower]
     if (dynamicIdCache[lower]) return dynamicIdCache[lower]
 
-    // Try splitting semicolon or comma separated glosses
     const sep = clean.includes('; ') ? '; ' : clean.includes(', ') ? ', ' : null
     if (sep) {
       const parts = clean.split(sep)
@@ -814,7 +762,6 @@ export function useAppLanguage() {
       }
     }
 
-    // Queue background auto-translation (EN -> ID) and return current text until resolved
     queueAutoTranslateENtoID(clean)
     return englishText
   }

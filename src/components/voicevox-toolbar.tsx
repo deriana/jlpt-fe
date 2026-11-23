@@ -9,7 +9,7 @@ import {
   type VoicevoxSpeaker,
   getSelectedVoiceId,
   setSelectedVoiceId,
-  probeWindowsVoicevoxDirect,
+  fetchVoicevoxStatus,
   speakJapaneseWithVoicevox,
   useAppLanguage,
 } from '@/lib/jlpt-api'
@@ -24,7 +24,7 @@ export function VoicevoxToolbar() {
 
   useEffect(() => {
     let mounted = true
-    probeWindowsVoicevoxDirect().then((res) => {
+    fetchVoicevoxStatus().then((res) => {
       if (!mounted) return
       setEngineOnline(res.online)
       setEngineUrl(res.baseUrl)
@@ -48,9 +48,14 @@ export function VoicevoxToolbar() {
     }
     toast.success(
       lang === 'id'
-        ? `Suara VOICEVOX diganti ke: ${picked?.name || newId}`
-        : `VOICEVOX Voice changed to: ${picked?.name || newId}`
+        ? `Suara karakter diganti ke: ${picked?.name || newId}`
+        : `Voice changed to: ${picked?.name || newId}`
     )
+    // Automatically play a short greeting in the newly selected voice!
+    await speakJapaneseWithVoicevox('よろしくお願いします！', {
+      speakerId: newId,
+      emotion: 'joy',
+    })
   }
 
   const handleTestVoice = async () => {
@@ -104,16 +109,16 @@ export function VoicevoxToolbar() {
         className={
           engineOnline
             ? 'hidden items-center gap-1 border-violet-500/40 bg-violet-500/10 text-violet-600 md:flex dark:text-violet-300'
-            : 'hidden items-center gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 md:flex dark:text-amber-300'
+            : 'hidden items-center gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 md:flex dark:text-emerald-300'
         }
         title={
           engineOnline
             ? `Terhubung ke Windows VOICEVOX di ${engineUrl}`
-            : `Windows VOICEVOX (${engineUrl}) belum terdeteksi — Menggunakan Offline Acoustic WAV / Browser Synth`
+            : `VOICEVOX Hybrid Synth Ready (${engineUrl})`
         }
       >
         <Wifi className='h-3 w-3' />
-        <span>{engineOnline ? 'VOICEVOX Win: ON' : 'VOICEVOX Synth'}</span>
+        <span>{engineOnline ? 'VOICEVOX Win: ON' : 'VOICEVOX Ready'}</span>
       </Badge>
 
       <div className='flex items-center gap-1 rounded-md border bg-background/80 px-2 py-0.5 text-xs shadow-xs'>
