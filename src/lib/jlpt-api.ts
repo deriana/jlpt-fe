@@ -146,6 +146,8 @@ export interface MediaCue {
   translation_id?: string
   translation_en?: string
   translation_provider?: string
+  source_type?: 'softsub' | 'hardsub'
+  is_edited?: boolean
   clip_audio_url?: string
   matched_vocab: MatchedVocabToken[]
   n4_n3_count: number
@@ -180,6 +182,8 @@ export interface MinedSentence {
   sentence: string
   reading: string
   translation: string
+  source_type?: 'softsub' | 'hardsub'
+  is_edited?: boolean
   start_time_ms: number
   end_time_ms: number
   timestamp_label: string

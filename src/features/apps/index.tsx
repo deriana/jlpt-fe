@@ -17,6 +17,10 @@ import {
   Square,
   Radio,
   Crosshair,
+  AlertTriangle,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -41,6 +45,7 @@ import { ThemeSwitch } from '@/components/theme-switch'
 import { VoicevoxToolbar } from '@/components/voicevox-toolbar'
 import {
   api,
+  type MatchedVocabToken,
   type MediaCue,
   type MediaPreset,
   type MinedSentence,
@@ -77,6 +82,12 @@ export function Apps() {
   const [activeVideoCueIdx, setActiveVideoCueIdx] = useState<number>(0)
   const [extractedSrt, setExtractedSrt] = useState<string>('')
   const [loopSentence, setLoopSentence] = useState<boolean>(false)
+
+  // Inline Quick-Edit State for Dialogue Cards
+  const [editingCueIdx, setEditingCueIdx] = useState<number | null>(null)
+  const [editSentenceText, setEditSentenceText] = useState<string>('')
+  const [editTranslationIdText, setEditTranslationIdText] = useState<string>('')
+  const [savingCueEdit, setSavingCueEdit] = useState<boolean>(false)
 
   // SSE Progress & Range Controls
   const [startSec, setStartSec] = useState<number>(0)
@@ -387,7 +398,9 @@ export function Apps() {
         media_type: 'anime',
         media_filename: mediaFilename,
         sentence: cue.sentence,
-        translation: cue.translation || '',
+        translation: cue.translation_id || cue.translation || '',
+        source_type: cue.source_type || 'softsub',
+        is_edited: Boolean(cue.is_edited),
         start_time_ms: cue.start_time_ms,
         end_time_ms: cue.end_time_ms,
         timestamp_label: cue.timestamp_label,
@@ -404,6 +417,75 @@ export function Apps() {
       if (mRes.data) setMinedHistory(mRes.data)
     } catch {
       toast.error('Gagal menyimpan kalimat ke deck')
+    }
+  }
+
+  const handleStartQuickEdit = (cue: MediaCue, idx: number) => {
+    setEditingCueIdx(idx)
+    setEditSentenceText(cue.sentence)
+    setEditTranslationIdText(cue.translation_id || cue.translation || '')
+  }
+
+  const handleCancelQuickEdit = () => {
+    setEditingCueIdx(null)
+    setEditSentenceText('')
+    setEditTranslationIdText('')
+  }
+
+  const handleSaveQuickEdit = async (idx: number) => {
+    const targetCue = videoCues[idx]
+    if (!targetCue || !editSentenceText.trim()) return
+
+    setSavingCueEdit(true)
+    try {
+      const res = await api.put<{
+        sentence: string
+        translation: string
+        translation_id: string
+        translation_en: string
+        source_type: 'softsub' | 'hardsub'
+        is_edited: boolean
+        matched_vocab: MatchedVocabToken[]
+        n4_n3_count: number
+        coverage_rate: number
+      }>('/mining/cue-edit', {
+        sentence: editSentenceText.trim(),
+        translation_id: editTranslationIdText.trim(),
+        translation_en: targetCue.translation_en || '',
+        source_type: targetCue.source_type || 'hardsub',
+      })
+
+      if (res.data) {
+        setVideoCues((prev) =>
+          prev.map((c, i) =>
+            i === idx
+              ? {
+                  ...c,
+                  sentence: res.data.sentence,
+                  translation: res.data.translation,
+                  translation_id: res.data.translation_id,
+                  translation_en: res.data.translation_en || c.translation_en,
+                  is_edited: true,
+                  matched_vocab: res.data.matched_vocab,
+                  n4_n3_count: res.data.n4_n3_count,
+                  coverage_rate: res.data.coverage_rate,
+                }
+              : c
+          )
+        )
+        toast.success(
+          isIndo
+            ? 'Teks diperbarui & kosakata ditokenisasi ulang otomatis!'
+            : 'Sentence updated & vocabulary re-tokenized!'
+        )
+      }
+      setEditingCueIdx(null)
+    } catch {
+      toast.error(
+        isIndo ? 'Gagal memperbarui teks kalimat' : 'Failed to update sentence'
+      )
+    } finally {
+      setSavingCueEdit(false)
     }
   }
 
@@ -960,26 +1042,165 @@ export function Apps() {
                                   {cue.n4_n3_count} N4/N3
                                 </Badge>
 
+                                {/* Source Indicator Badge: Softsub vs Hardsub */}
+                                {cue.source_type === 'softsub' ? (
+                                  <Badge
+                                    variant='outline'
+                                    className='gap-1 border-emerald-500/40 bg-emerald-500/10 text-[11px] font-medium text-emerald-700 dark:text-emerald-300'
+                                  >
+                                    <CheckCircle2 className='h-3 w-3' />
+                                    Softsub
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant='outline'
+                                    className='gap-1 border-amber-500/40 bg-amber-500/10 text-[11px] font-medium text-amber-700 dark:text-amber-300'
+                                  >
+                                    <AlertTriangle className='h-3 w-3' />
+                                    {isIndo ? 'Hardsub • Cek Teks' : 'Hardsub • Verify'}
+                                  </Badge>
+                                )}
+
+                                {cue.is_edited && (
+                                  <Badge
+                                    variant='outline'
+                                    className='gap-1 border-sky-500/40 bg-sky-500/10 text-[11px] font-medium text-sky-700 dark:text-sky-300'
+                                  >
+                                    <CheckCircle2 className='h-3 w-3' />
+                                    {isIndo ? 'Dikoreksi' : 'Edited'}
+                                  </Badge>
+                                )}
+
                                 {cue.translation_provider && (
                                   <Badge
                                     variant='secondary'
                                     className='text-[10px] font-mono text-sky-600 dark:text-sky-400'
                                   >
-                                    🤖 {cue.translation_provider}
+                                    {cue.translation_provider}
                                   </Badge>
                                 )}
                               </div>
 
-                              <p className='text-base font-bold'>{cue.sentence}</p>
-                              {(cue.translation_id || cue.translation) && (
-                                <p className='text-xs font-medium text-emerald-600 dark:text-emerald-400'>
-                                  🇮🇩 {cue.translation_id || cue.translation}
-                                </p>
-                              )}
-                              {cue.translation_en && (
-                                <p className='text-xs font-medium text-sky-600 dark:text-sky-400'>
-                                  🇺🇸 {cue.translation_en}
-                                </p>
+                              {editingCueIdx === idx ? (
+                                <div className='mt-2 space-y-2 rounded-lg border border-emerald-500/40 bg-background p-2.5'>
+                                  <div className='space-y-1'>
+                                    <Label className='text-[11px] text-muted-foreground'>
+                                      {isIndo
+                                        ? 'Edit Teks Bahasa Jepang (Enter untuk simpan & tokenisasi ulang):'
+                                        : 'Edit Japanese Text (Press Enter to save & re-tokenize):'}
+                                    </Label>
+                                    <Input
+                                      value={editSentenceText}
+                                      onChange={(e) =>
+                                        setEditSentenceText(e.target.value)
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault()
+                                          handleSaveQuickEdit(idx)
+                                        } else if (e.key === 'Escape') {
+                                          handleCancelQuickEdit()
+                                        }
+                                      }}
+                                      className='h-8 font-bold'
+                                      autoFocus
+                                    />
+                                  </div>
+                                  <div className='space-y-1'>
+                                    <Label className='text-[11px] text-muted-foreground'>
+                                      {isIndo
+                                        ? 'Edit Terjemahan Bahasa Indonesia:'
+                                        : 'Edit Indonesian Translation:'}
+                                    </Label>
+                                    <Input
+                                      value={editTranslationIdText}
+                                      onChange={(e) =>
+                                        setEditTranslationIdText(e.target.value)
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.preventDefault()
+                                          handleSaveQuickEdit(idx)
+                                        } else if (e.key === 'Escape') {
+                                          handleCancelQuickEdit()
+                                        }
+                                      }}
+                                      className='h-8 text-xs'
+                                    />
+                                  </div>
+                                  <div className='flex items-center gap-2 pt-1'>
+                                    <Button
+                                      size='sm'
+                                      className='h-7 gap-1 bg-emerald-600 text-xs text-white hover:bg-emerald-700'
+                                      disabled={savingCueEdit}
+                                      onClick={() => handleSaveQuickEdit(idx)}
+                                    >
+                                      <Check className='h-3.5 w-3.5' />
+                                      {isIndo
+                                        ? 'Simpan & Tokenisasi Ulang'
+                                        : 'Save & Re-tokenize'}
+                                    </Button>
+                                    <Button
+                                      size='sm'
+                                      variant='ghost'
+                                      className='h-7 gap-1 text-xs'
+                                      onClick={handleCancelQuickEdit}
+                                    >
+                                      <X className='h-3.5 w-3.5' />
+                                      {isIndo ? 'Batal' : 'Cancel'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <div className='flex items-center gap-1.5'>
+                                    <p className='text-base font-bold'>
+                                      {cue.sentence}
+                                    </p>
+                                    <Button
+                                      variant='ghost'
+                                      size='icon'
+                                      className='h-6 w-6 text-muted-foreground hover:text-foreground'
+                                      title={
+                                        isIndo
+                                          ? 'Quick-Edit teks Jepang & terjemahan'
+                                          : 'Quick-Edit Japanese text & translation'
+                                      }
+                                      onClick={() =>
+                                        handleStartQuickEdit(cue, idx)
+                                      }
+                                    >
+                                      <Pencil className='h-3.5 w-3.5' />
+                                    </Button>
+                                  </div>
+                                  {(cue.translation_id || cue.translation) && (
+                                    <div className='flex items-center gap-1.5'>
+                                      <p className='text-xs font-medium text-emerald-600 dark:text-emerald-400'>
+                                        ID: {cue.translation_id || cue.translation}
+                                      </p>
+                                      <Button
+                                        variant='ghost'
+                                        size='icon'
+                                        className='h-5 w-5 text-muted-foreground hover:text-foreground'
+                                        title={
+                                          isIndo
+                                            ? 'Edit terjemahan'
+                                            : 'Edit translation'
+                                        }
+                                        onClick={() =>
+                                          handleStartQuickEdit(cue, idx)
+                                        }
+                                      >
+                                        <Pencil className='h-3 w-3' />
+                                      </Button>
+                                    </div>
+                                  )}
+                                  {cue.translation_en && (
+                                    <p className='text-xs font-medium text-sky-600 dark:text-sky-400'>
+                                      EN: {cue.translation_en}
+                                    </p>
+                                  )}
+                                </>
                               )}
                             </div>
 
