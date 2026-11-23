@@ -80,7 +80,7 @@ export function Apps() {
 
   // SSE Progress & Range Controls
   const [startSec, setStartSec] = useState<number>(0)
-  const [durationSec, setDurationSec] = useState<number>(180) // Default 3 mins fast scene extraction (or 0 for Full Video)
+  const [durationSec, setDurationSec] = useState<number>(0) // Default 0 = Full Video (entire 24-min episode!)
   const [sseRunning, setSseRunning] = useState<boolean>(false)
   const [sseProgress, setSseProgress] = useState<number>(0)
   const [sseStage, setSseStage] = useState<string>('')
@@ -633,11 +633,11 @@ export function Apps() {
                       onChange={(e) => setDurationSec(Number(e.target.value))}
                       className='flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs'
                     >
-                      <option value={60}>1 Menit dari titik mulai (~8 dtk)</option>
-                      <option value={180}>3 Menit dari titik mulai (~18 dtk)</option>
-                      <option value={300}>5 Menit dari titik mulai (~30 dtk)</option>
+                      <option value={0}>Full Video (Seluruh Episode Penuh)</option>
                       <option value={600}>10 Menit dari titik mulai</option>
-                      <option value={0}>Full Video (Seluruh Episode)</option>
+                      <option value={300}>5 Menit dari titik mulai</option>
+                      <option value={180}>3 Menit dari titik mulai (Cepat)</option>
+                      <option value={60}>1 Menit dari titik mulai (Tes Cepat)</option>
                     </select>
                   </div>
                 </div>
