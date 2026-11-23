@@ -1009,12 +1009,16 @@ export function Apps() {
                                   <Badge className='h-4 px-1 text-[10px]'>
                                     {tok.level}
                                   </Badge>
-                                  <span className='font-bold'>{tok.word}</span>
+                                  <span className='font-bold'>
+                                    {tok.surface && tok.surface !== tok.word
+                                      ? `${tok.surface} (${tok.word})`
+                                      : tok.word}
+                                  </span>
                                   <span className='text-emerald-600 dark:text-emerald-400'>
-                                    ({tok.reading})
+                                    [{tok.reading}]
                                   </span>
                                   <span className='text-muted-foreground'>
-                                    {tr(tok.meanings.slice(0, 2).join(', '))}
+                                    {tr(tok.meanings.slice(0, 3).join('; '))}
                                   </span>
                                   <Button
                                     variant='ghost'
