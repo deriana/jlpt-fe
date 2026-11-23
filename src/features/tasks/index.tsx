@@ -47,6 +47,7 @@ import {
   type Deck,
   type Flashcard,
   speakJapaneseWithVoicevox,
+  useAppLanguage,
 } from '@/lib/jlpt-api'
 
 const FALLBACK_DECKS: Deck[] = [
@@ -143,6 +144,7 @@ const FALLBACK_CARDS: Flashcard[] = [
 ]
 
 export function Tasks() {
+  const { tr, isIndo } = useAppLanguage()
   const [decks, setDecks] = useState<Deck[]>(FALLBACK_DECKS)
   const [selectedDeckId, setSelectedDeckId] = useState<number>(0)
   const [cards, setCards] = useState<Flashcard[]>(FALLBACK_CARDS)
@@ -637,10 +639,10 @@ export function Tasks() {
                       <div className='mt-6 w-full max-w-xl space-y-4 border-t pt-5 text-center'>
                         <div>
                           <div className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>
-                            Meaning / Definition
+                            {isIndo ? 'Arti (Bahasa Indonesia Auto-Translate)' : 'Meaning / Definition'}
                           </div>
                           <div className='mt-1 text-xl font-bold text-foreground'>
-                            {currentCard.back_meaning}
+                            {tr(currentCard.back_meaning)}
                           </div>
                         </div>
 
@@ -650,7 +652,9 @@ export function Tasks() {
                               <span className='text-xs font-semibold text-violet-600 dark:text-violet-400'>
                                 {currentCard.media_title
                                   ? `Mined Context (${currentCard.media_title})`
-                                  : 'Contextual Example Sentence'}
+                                  : isIndo
+                                    ? 'Contoh Kalimat Kontekstual'
+                                    : 'Contextual Example Sentence'}
                               </span>
                               <Button
                                 variant='ghost'
@@ -662,7 +666,7 @@ export function Tasks() {
                                 }}
                               >
                                 <Volume2 className='mr-1 h-3.5 w-3.5 text-violet-500' />
-                                Play Sentence Audio
+                                {isIndo ? 'Putar Suara Kalimat' : 'Play Sentence Audio'}
                               </Button>
                             </div>
                             <p className='mt-1.5 text-base font-semibold'>
@@ -675,7 +679,7 @@ export function Tasks() {
                             )}
                             {currentCard.context_meaning && (
                               <p className='mt-1 text-xs text-muted-foreground'>
-                                {currentCard.context_meaning}
+                                {tr(currentCard.context_meaning)}
                               </p>
                             )}
                           </div>
@@ -789,10 +793,10 @@ export function Tasks() {
                             </Badge>
                           )}
                         </div>
-                        <p className='text-sm font-medium'>{c.back_meaning}</p>
+                        <p className='text-sm font-medium'>{tr(c.back_meaning)}</p>
                         {c.context_sentence && (
                           <p className='mt-0.5 text-xs text-muted-foreground'>
-                            例: {c.context_sentence} — {c.context_meaning}
+                            例: {c.context_sentence} — {tr(c.context_meaning)}
                           </p>
                         )}
                       </div>

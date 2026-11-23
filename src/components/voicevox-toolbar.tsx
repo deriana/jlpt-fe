@@ -1,66 +1,62 @@
 import { useEffect, useState } from 'react'
-import { Volume2, Wifi, Database, Sparkles } from 'lucide-react'
+import { Volume2, Wifi, Database, Sparkles, Languages } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   api,
-  type TTSStatus,
+  DEFAULT_VOICEVOX_VOICES,
+  type VoicevoxSpeaker,
   getSelectedVoiceId,
   setSelectedVoiceId,
+  probeWindowsVoicevoxDirect,
   speakJapaneseWithVoicevox,
+  useAppLanguage,
 } from '@/lib/jlpt-api'
 
-const FALLBACK_VOICES = [
-  { id: '3', name: 'ずんだもん (Zundamon - Normal)', character: 'ずんだもん', style: 'ノーマル', lang: 'ja-JP' },
-  { id: '1', name: 'ずんだもん (Zundamon - Sweet)', character: 'ずんだもん', style: 'あまあま', lang: 'ja-JP' },
-  { id: '7', name: 'ずんだもん (Zundamon - Tsundere)', character: 'ずんだもん', style: 'ツンツン', lang: 'ja-JP' },
-  { id: '2', name: '四国めたん (Shikoku Metan - Normal)', character: '四国めたん', style: 'ノーマル', lang: 'ja-JP' },
-  { id: '0', name: '四国めたん (Shikoku Metan - Sweet)', character: '四国めたん', style: 'あまあま', lang: 'ja-JP' },
-  { id: '8', name: '春日部つむぎ (Kasukabe Tsumugi)', character: '春日部つむぎ', style: 'ノーマル', lang: 'ja-JP' },
-  { id: '14', name: '冥鳴ひまり (Meimei Himari)', character: '冥鳴ひまり', style: 'ノーマル', lang: 'ja-JP' },
-  { id: '10', name: '雨晴はう (Amehare Hau)', character: '雨晴はう', style: 'ノーマル', lang: 'ja-JP' },
-  { id: '11', name: '玄野武宏 (Kurono Takehiro)', character: '玄野武宏', style: 'ノーマル', lang: 'ja-JP' },
-]
-
 export function VoicevoxToolbar() {
-  const [status, setStatus] = useState<TTSStatus | null>(null)
+  const { lang, setLanguage } = useAppLanguage()
+  const [voices, setVoices] = useState<VoicevoxSpeaker[]>(DEFAULT_VOICEVOX_VOICES)
+  const [engineOnline, setEngineOnline] = useState<boolean>(false)
+  const [engineUrl, setEngineUrl] = useState<string>('http://127.0.0.1:50021')
   const [voiceId, setVoiceId] = useState<string>(getSelectedVoiceId())
   const [speaking, setSpeaking] = useState(false)
 
   useEffect(() => {
-    api
-      .get<TTSStatus>('/tts/status')
-      .then((res) => {
-        setStatus(res.data)
-        if (res.data.active_speaker_id) {
-          setVoiceId(res.data.active_speaker_id)
-          setSelectedVoiceId(res.data.active_speaker_id)
-        }
-      })
-      .catch(() => {
-        // Offline local fallback
-      })
+    let mounted = true
+    probeWindowsVoicevoxDirect().then((res) => {
+      if (!mounted) return
+      setEngineOnline(res.online)
+      setEngineUrl(res.baseUrl)
+      if (res.voices?.length) {
+        setVoices(res.voices)
+      }
+    })
+    return () => {
+      mounted = false
+    }
   }, [])
-
-  const voices = status?.voices?.length ? status.voices : FALLBACK_VOICES
 
   const handleVoiceChange = async (newId: string) => {
     setVoiceId(newId)
     setSelectedVoiceId(newId)
+    const picked = voices.find((v) => v.id === newId)
     try {
       await api.post('/tts/voice', { speaker_id: newId })
-      const picked = voices.find((v) => v.id === newId)
-      toast.success(`VOICEVOX Voice changed to ${picked?.name || newId}`)
     } catch {
-      toast.info(`Offline Voice switched to ID #${newId}`)
+      // Local preference saved
     }
+    toast.success(
+      lang === 'id'
+        ? `Suara VOICEVOX diganti ke: ${picked?.name || newId}`
+        : `VOICEVOX Voice changed to: ${picked?.name || newId}`
+    )
   }
 
   const handleTestVoice = async () => {
     setSpeaking(true)
     await speakJapaneseWithVoicevox(
-      'こんにちは！今日も一緒にJLPTの勉強を頑張りましょう！',
+      'こんにちは！今日も一緒に日本語の勉強を頑張りましょう！',
       {
         speakerId: voiceId,
         emotion: 'joy',
@@ -70,49 +66,71 @@ export function VoicevoxToolbar() {
     setSpeaking(false)
   }
 
+  const toggleLanguage = () => {
+    const next = lang === 'id' ? 'en' : 'id'
+    setLanguage(next)
+    toast.success(
+      next === 'id'
+        ? '🇮🇩 Bahasa Indonesia Aktif (Auto-Translate EN → ID)'
+        : '🇺🇸 English Language Active'
+    )
+  }
+
   return (
-    <div className='flex flex-wrap items-center gap-2'>
+    <div className='flex flex-wrap items-center gap-1.5'>
+      {/* Global Bahasa Indonesia / English Auto-Translate Switcher */}
+      <Button
+        variant='outline'
+        size='sm'
+        onClick={toggleLanguage}
+        className='h-7 gap-1.5 border-sky-500/40 bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300'
+        title='Klik untuk Ganti Bahasa Arti & Penjelasan (Auto-Translate Bahasa Indonesia / English)'
+      >
+        <Languages className='h-3.5 w-3.5' />
+        <span>{lang === 'id' ? '🇮🇩 ID (Auto)' : '🇺🇸 EN'}</span>
+      </Button>
+
       <Badge
         variant='outline'
-        className='hidden items-center gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 md:flex dark:text-emerald-400'
+        className='hidden items-center gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 lg:flex dark:text-emerald-400'
         title='SQLite Local Offline Database Active (<1ms latency)'
       >
         <Database className='h-3 w-3' />
-        <span>SQLite Offline-First</span>
+        <span>SQLite Offline</span>
       </Badge>
 
       <Badge
         variant='outline'
         className={
-          status?.engine_online
-            ? 'hidden items-center gap-1.5 border-violet-500/40 bg-violet-500/10 text-violet-600 sm:flex dark:text-violet-300'
-            : 'hidden items-center gap-1.5 border-amber-500/40 bg-amber-500/10 text-amber-600 sm:flex dark:text-amber-300'
+          engineOnline
+            ? 'hidden items-center gap-1 border-violet-500/40 bg-violet-500/10 text-violet-600 md:flex dark:text-violet-300'
+            : 'hidden items-center gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 md:flex dark:text-amber-300'
         }
         title={
-          status?.engine_online
-            ? `Connected to Windows VOICEVOX at ${status.resolved_url}`
-            : `Windows Host IP: ${status?.windows_host_ip || '127.0.0.1'} (Using Offline Acoustic WAV Synth)`
+          engineOnline
+            ? `Terhubung ke Windows VOICEVOX di ${engineUrl}`
+            : `Windows VOICEVOX (${engineUrl}) belum terdeteksi — Menggunakan Offline Acoustic WAV / Browser Synth`
         }
       >
         <Wifi className='h-3 w-3' />
-        <span>
-          {status?.engine_online
-            ? `VOICEVOX Win (${status.windows_host_ip})`
-            : 'VOICEVOX Offline Synth'}
-        </span>
+        <span>{engineOnline ? 'VOICEVOX Win: ON' : 'VOICEVOX Synth'}</span>
       </Badge>
 
-      <div className='flex items-center gap-1 rounded-md border bg-background/80 px-2 py-1 text-xs shadow-xs'>
-        <Sparkles className='h-3.5 w-3.5 text-violet-500' />
+      <div className='flex items-center gap-1 rounded-md border bg-background/80 px-2 py-0.5 text-xs shadow-xs'>
+        <Sparkles className='h-3.5 w-3.5 shrink-0 text-violet-500' />
         <select
-          aria-label='Select VOICEVOX Voice'
+          aria-label='Pilih Karakter Suara VOICEVOX'
           value={voiceId}
           onChange={(e) => handleVoiceChange(e.target.value)}
           className='max-w-[165px] cursor-pointer truncate bg-transparent text-xs font-medium focus:outline-none'
         >
           {voices.map((v) => (
-            <option key={v.id} value={v.id} className='bg-popover text-popover-foreground'>
-              {v.name}
+            <option
+              key={v.id}
+              value={v.id}
+              className='bg-popover text-popover-foreground'
+            >
+              {v.name} [ID:{v.id}]
             </option>
           ))}
         </select>
@@ -122,9 +140,13 @@ export function VoicevoxToolbar() {
           onClick={handleTestVoice}
           disabled={speaking}
           className='h-6 px-1.5 text-xs'
-          title='Test Selected VOICEVOX Speaker'
+          title='Tes Suara Karakter VOICEVOX'
         >
-          <Volume2 className={`h-3.5 w-3.5 ${speaking ? 'animate-pulse text-violet-500' : ''}`} />
+          <Volume2
+            className={`h-3.5 w-3.5 ${
+              speaking ? 'animate-pulse text-violet-500' : ''
+            }`}
+          />
         </Button>
       </div>
     </div>

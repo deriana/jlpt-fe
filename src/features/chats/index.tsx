@@ -33,12 +33,17 @@ import {
   type ChatMessage,
   getSelectedVoiceId,
   speakJapaneseWithVoicevox,
+  useAppLanguage,
 } from '@/lib/jlpt-api'
 
 declare global {
   interface Window {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     PIXI?: any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    Live2DCubismCore?: any
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    Live2D?: any
   }
 }
 
@@ -83,15 +88,54 @@ const EMOTION_MAP: Record<string, { label: string; emoji: string; expIdx: number
   neutral: { label: 'Tenang / Neutral', emoji: '🙂', expIdx: 0 },
 }
 
-const QUICK_PROMPTS = [
-  { label: 'Explain N4 Grammar 〜てあげる', text: 'Explain grammar 〜てあげる with examples' },
-  { label: 'Explain N3 Word 諦める', text: 'What is the meaning and usage of 諦める?' },
-  { label: 'Give me an N3 Vocab Quiz!', text: 'Quiz me on a JLPT N3 vocabulary word!', mode: 'quiz' },
-  { label: 'Roleplay Tokyo Anime Cafe', text: 'Let us roleplay ordering at an anime cafe in Tokyo!', mode: 'roleplay' },
-]
+// Dynamically ensures Live2D & Pixi scripts are loaded in order even if index.html was cached
+let scriptsPromise: Promise<boolean> | null = null
+function loadScriptTag(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`)
+    if (existing) {
+      resolve()
+      return
+    }
+    const s = document.createElement('script')
+    s.src = src
+    s.async = false
+    s.onload = () => resolve()
+    s.onerror = () => reject(new Error(`Failed to load ${src}`))
+    document.head.appendChild(s)
+  })
+}
+
+async function ensureLive2DScriptsLoaded(): Promise<boolean> {
+  if (window.PIXI && window.PIXI.live2d) return true
+  if (scriptsPromise) return scriptsPromise
+
+  scriptsPromise = (async () => {
+    try {
+      if (!window.Live2DCubismCore) {
+        await loadScriptTag('/libs/live2dcubismcore.min.js')
+      }
+      if (!window.Live2D) {
+        await loadScriptTag('/libs/live2d.min.js')
+      }
+      if (!window.PIXI) {
+        await loadScriptTag('/libs/pixi.min.js')
+      }
+      if (!window.PIXI?.live2d) {
+        await loadScriptTag('/libs/cubism4.min.js')
+      }
+      return Boolean(window.PIXI && window.PIXI.live2d)
+    } catch (err) {
+      console.warn('Live2D runtime load warning:', err)
+      return false
+    }
+  })()
+
+  return scriptsPromise
+}
 
 export function Chats() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const { lang, isIndo } = useAppLanguage()
   const stageBoxRef = useRef<HTMLDivElement | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pixiAppRef = useRef<any>(null)
@@ -102,7 +146,7 @@ export function Chats() {
   const [modelScale, setModelScale] = useState<number>(LIVE2D_MODELS[0].scale)
   const [currentEmotion, setCurrentEmotion] = useState<string>('joy')
   const [mouthLevel, setMouthLevel] = useState<number>(0)
-  const [live2dReady, setLive2dReady] = useState<boolean>(false)
+  const [live2dStatus, setLive2dStatus] = useState<'loading' | 'ready' | 'fallback'>('loading')
   const [llmProviderLabel, setLlmProviderLabel] = useState<string>(
     'Local AI (Ollama / Offline OpenJLPT Sensei)'
   )
@@ -114,9 +158,9 @@ export function Chats() {
       user_id: 1,
       role: 'assistant',
       content:
-        '[joy] おかえりなさい！ (Okaerinasai!) Welcome back to JLPTMaster! I am Ryza-sensei, your offline Live2D Japanese tutor. Ask me any JLPT N4/N3 grammar question, paste an anime sentence to break down, or click any VOICEVOX voice to practice listening!',
+        '[joy] おかえりなさい！ (Okaerinasai!) Selamat datang kembali di JLPTMaster! Aku Ryza-sensei, tutor bahasa Jepang Live2D kamu. Tanyakan pola grammar atau kosakata JLPT N4/N3 apa saja, atau klik tombol VOICEVOX untuk latihan mendengar!',
       clean_text:
-        'おかえりなさい！ (Okaerinasai!) Welcome back to JLPTMaster! I am Ryza-sensei, your offline Live2D Japanese tutor. Ask me any JLPT N4/N3 grammar question, paste an anime sentence to break down, or click any VOICEVOX voice to practice listening!',
+        'おかえりなさい！ (Okaerinasai!) Selamat datang kembali di JLPTMaster! Aku Ryza-sensei, tutor bahasa Jepang Live2D kamu. Tanyakan pola grammar atau kosakata JLPT N4/N3 apa saja, atau klik tombol VOICEVOX untuk latihan mendengar!',
       reading: 'おかえりなさい！今日も一緒に日本語を勉強しましょう！',
       emotion: 'joy',
       mode: 'sensei',
@@ -127,106 +171,131 @@ export function Chats() {
   const [sending, setSending] = useState(false)
   const chatEndRef = useRef<HTMLDivElement | null>(null)
 
-  // Initialize Pixi.js & Load Live2D Model
+  // Crash-Proof Combined Pixi.js + Live2D Loader (StrictMode safe)
   useEffect(() => {
-    if (!canvasRef.current || !stageBoxRef.current) return
-    const PIXI = window.PIXI
-    if (!PIXI || !PIXI.live2d) return
+    let cancelled = false
+    let localCanvas: HTMLCanvasElement | null = null
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let localApp: any = null
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let localModel: any = null
 
-    const width = stageBoxRef.current.clientWidth || 420
-    const height = stageBoxRef.current.clientHeight || 520
-
-    const app = new PIXI.Application({
-      view: canvasRef.current,
-      backgroundAlpha: 0,
-      width,
-      height,
-      antialias: true,
-      autoDensity: true,
-    })
-    pixiAppRef.current = app
-
-    return () => {
-      if (modelRef.current) {
-        try {
-          modelRef.current.destroy()
-        } catch {
-          // ignore cleanup
-        }
-        modelRef.current = null
-      }
+    const initStageAndModel = async () => {
+      setLive2dStatus('loading')
       try {
-        app.destroy(false)
-      } catch {
-        // ignore cleanup
-      }
-    }
-  }, [])
-
-  // Switch or reload Live2D model when selectedModel changes
-  useEffect(() => {
-    const loadModel = async () => {
-      const PIXI = window.PIXI
-      const app = pixiAppRef.current
-      if (!PIXI || !PIXI.live2d || !app) return
-
-      setLive2dReady(false)
-      if (modelRef.current) {
-        app.stage.removeChild(modelRef.current)
-        try {
-          modelRef.current.destroy()
-        } catch {
-          // ignore
+        const ok = await ensureLive2DScriptsLoaded()
+        if (cancelled) return
+        const PIXI = window.PIXI
+        const container = stageBoxRef.current
+        if (!ok || !PIXI || !PIXI.live2d || !container) {
+          setLive2dStatus('fallback')
+          return
         }
-        modelRef.current = null
-      }
 
-      try {
-        const model = await PIXI.live2d.Live2DModel.from(selectedModel.path, {
-          autoInteract: true,
+        // Create a dedicated fresh canvas per effect run so React 19 StrictMode never collides WebGL contexts
+        localCanvas = document.createElement('canvas')
+        localCanvas.style.width = '100%'
+        localCanvas.style.height = '100%'
+        localCanvas.style.display = 'block'
+
+        // Clear any leftover canvas inside container
+        const oldCanvases = container.querySelectorAll('canvas')
+        oldCanvases.forEach((c) => c.remove())
+        container.insertBefore(localCanvas, container.firstChild)
+
+        const width = container.clientWidth || 420
+        const height = container.clientHeight || 470
+
+        localApp = new PIXI.Application({
+          view: localCanvas,
+          backgroundAlpha: 0,
+          width,
+          height,
+          antialias: true,
+          autoDensity: true,
         })
-        modelRef.current = model
-        app.stage.addChild(model)
+        pixiAppRef.current = localApp
 
-        const w = app.renderer.width || 420
-        const h = app.renderer.height || 520
-        model.anchor.set(0.5, 0.5)
-        model.scale.set(selectedModel.scale)
-        model.x = w / 2
-        model.y = h * selectedModel.yOffset
+        localModel = await PIXI.live2d.Live2DModel.from(selectedModel.path, {
+          autoInteract: false,
+        })
+
+        if (cancelled || !localApp || !localApp.stage) {
+          try {
+            localModel?.destroy()
+          } catch {
+            // ignore
+          }
+          return
+        }
+
+        modelRef.current = localModel
+        localApp.stage.addChild(localModel)
+
+        localModel.anchor.set(0.5, 0.5)
+        localModel.scale.set(selectedModel.scale)
+        localModel.x = width / 2
+        localModel.y = height * selectedModel.yOffset
         setModelScale(selectedModel.scale)
 
-        // Enable drag panning on model
-        model.interactive = true
+        // Safe pointer drag panning on the container DOM node
         let dragging = false
-        let dragOffset = { x: 0, y: 0 }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        model.on('pointerdown', (e: any) => {
+        let startX = 0
+        let startY = 0
+        const onDown = (e: PointerEvent) => {
+          if (!modelRef.current) return
           dragging = true
-          dragOffset = {
-            x: e.data.global.x - model.x,
-            y: e.data.global.y - model.y,
-          }
-        })
-        app.stage.interactive = true
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        app.stage.on('pointermove', (e: any) => {
-          if (dragging && modelRef.current) {
-            modelRef.current.x = e.data.global.x - dragOffset.x
-            modelRef.current.y = e.data.global.y - dragOffset.y
-          }
-        })
-        app.stage.on('pointerup', () => {
+          startX = e.clientX - modelRef.current.x
+          startY = e.clientY - modelRef.current.y
+        }
+        const onMove = (e: PointerEvent) => {
+          if (!dragging || !modelRef.current) return
+          modelRef.current.x = e.clientX - startX
+          modelRef.current.y = e.clientY - startY
+        }
+        const onUp = () => {
           dragging = false
-        })
+        }
+        localCanvas.addEventListener('pointerdown', onDown)
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onUp)
 
-        setLive2dReady(true)
+        setLive2dStatus('ready')
       } catch (err) {
-        console.error('Live2D load error:', err)
+        console.warn('Live2D stage fallback activated:', err)
+        if (!cancelled) {
+          setLive2dStatus('fallback')
+        }
       }
     }
 
-    loadModel()
+    initStageAndModel()
+
+    return () => {
+      cancelled = true
+      modelRef.current = null
+      pixiAppRef.current = null
+      try {
+        if (localModel && localApp?.stage) {
+          localApp.stage.removeChild(localModel)
+          localModel.destroy()
+        }
+      } catch {
+        // ignore cleanup error
+      }
+      try {
+        if (localApp) {
+          localApp.destroy(true)
+        }
+      } catch {
+        // ignore cleanup error
+      }
+      try {
+        localCanvas?.remove()
+      } catch {
+        // ignore
+      }
+    }
   }, [selectedModel])
 
   // Drive Live2D Mouth Parameter for VOICEVOX Lip-Sync
@@ -257,29 +326,36 @@ export function Chats() {
         model.expression(expInfo.expIdx)
       }
     } catch {
-      // ignore if model lacks expression index
+      // ignore
     }
   }
 
   const handleZoom = (factor: number) => {
     const model = modelRef.current
-    if (!model) return
     const nextScale = Math.max(0.05, Math.min(1.2, modelScale * factor))
-    model.scale.set(nextScale)
     setModelScale(nextScale)
+    if (!model) return
+    try {
+      model.scale.set(nextScale)
+    } catch {
+      // ignore
+    }
   }
 
   const handleResetTransform = () => {
     const model = modelRef.current
     const app = pixiAppRef.current
-    if (!model || !app) return
-    model.scale.set(selectedModel.scale)
-    model.x = app.renderer.width / 2
-    model.y = app.renderer.height * selectedModel.yOffset
     setModelScale(selectedModel.scale)
+    if (!model || !app || !app.renderer) return
+    try {
+      model.scale.set(selectedModel.scale)
+      model.x = app.renderer.width / 2
+      model.y = app.renderer.height * selectedModel.yOffset
+    } catch {
+      // ignore
+    }
   }
 
-  // Load Chat History
   useEffect(() => {
     api
       .get<ChatMessage[]>('/tutor/history')
@@ -324,6 +400,7 @@ export function Chats() {
       }>('/tutor/chat', {
         message: text,
         mode: activeMode,
+        lang,
         speaker_id: getSelectedVoiceId(),
         with_tts: true,
       })
@@ -343,7 +420,11 @@ export function Chats() {
         })
       }
     } catch {
-      toast.error('Offline fallback reply triggered')
+      toast.error(
+        isIndo
+          ? 'Gagal mengirim pesan ke Sensei'
+          : 'Failed to send message to Sensei'
+      )
     } finally {
       setSending(false)
     }
@@ -353,13 +434,31 @@ export function Chats() {
     try {
       await api.delete('/tutor/history')
       setMessages([])
-      toast.success('Cleared Sensei conversation memory')
+      toast.success(
+        isIndo
+          ? 'Riwayat percakapan Sensei dibersihkan'
+          : 'Cleared Sensei conversation memory'
+      )
     } catch {
       setMessages([])
     }
   }
 
   const emotionBadge = EMOTION_MAP[currentEmotion] || EMOTION_MAP.joy
+
+  const quickPrompts = isIndo
+    ? [
+        { label: 'Jelaskan Grammar N4 〜てあげる', text: 'Jelaskan grammar 〜てあげる' },
+        { label: 'Apa Arti Kata N3 諦める?', text: 'Apa arti 諦める?' },
+        { label: 'Beri Aku Kuis Kosakata N3!', text: 'Beri aku kuis kosakata JLPT N3!', mode: 'quiz' },
+        { label: 'Roleplay Kafe Anime Tokyo', text: 'Ayo latihan roleplay memesan di kafe anime Tokyo!', mode: 'roleplay' },
+      ]
+    : [
+        { label: 'Explain N4 Grammar 〜てあげる', text: 'Explain grammar 〜てあげる' },
+        { label: 'Explain N3 Word 諦める', text: 'What is the meaning of 諦める?' },
+        { label: 'Give me an N3 Vocab Quiz!', text: 'Quiz me on a JLPT N3 vocabulary word!', mode: 'quiz' },
+        { label: 'Roleplay Tokyo Anime Cafe', text: 'Let us roleplay ordering at an anime cafe in Tokyo!', mode: 'roleplay' },
+      ]
 
   return (
     <>
@@ -385,7 +484,11 @@ export function Chats() {
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <div className='flex items-center gap-2'>
                   <Badge className='bg-violet-600 text-white'>
-                    {live2dReady ? 'LIVE2D READY' : 'LOADING MODEL'}
+                    {live2dStatus === 'ready'
+                      ? 'LIVE2D ACTIVE'
+                      : live2dStatus === 'loading'
+                        ? 'LOADING LIVE2D...'
+                        : '2D AVATAR STAGE'}
                   </Badge>
                   <Badge variant='outline' className='gap-1 text-xs'>
                     <span>{emotionBadge.emoji}</span>
@@ -414,15 +517,30 @@ export function Chats() {
 
             <div
               ref={stageBoxRef}
-              className='relative flex h-[470px] w-full items-center justify-center bg-gradient-to-b from-violet-950/30 via-slate-900/40 to-emerald-950/30'
+              className='relative flex h-[470px] w-full items-center justify-center overflow-hidden bg-gradient-to-b from-violet-950/35 via-slate-900/45 to-emerald-950/35'
             >
-              <canvas
-                ref={canvasRef}
-                className='h-full w-full cursor-grab active:cursor-grabbing'
-              />
+              {/* Fallback 2D Visual Avatar if WebGL is disabled in browser */}
+              {live2dStatus === 'fallback' && (
+                <div className='flex flex-col items-center justify-center p-6 text-center'>
+                  <div
+                    className='flex h-36 w-36 items-center justify-center rounded-full border-4 border-violet-500/50 bg-violet-500/15 text-6xl shadow-xl transition-transform duration-100'
+                    style={{
+                      transform: `scale(${1 + mouthLevel * 0.18})`,
+                    }}
+                  >
+                    {emotionBadge.emoji}
+                  </div>
+                  <h3 className='mt-3 text-lg font-bold'>{selectedModel.name}</h3>
+                  <p className='text-xs text-muted-foreground'>
+                    {isIndo
+                      ? 'Mode Avatar Interaktif • Lip-Sync VOICEVOX Aktif'
+                      : 'Interactive Sensei Avatar • VOICEVOX Lip-Sync Active'}
+                  </p>
+                </div>
+              )}
 
               {/* Floating Zoom & Pan Controls */}
-              <div className='absolute top-3 right-3 flex flex-col gap-1.5'>
+              <div className='absolute top-3 right-3 z-10 flex flex-col gap-1.5'>
                 <Button
                   variant='secondary'
                   size='icon'
@@ -453,7 +571,7 @@ export function Chats() {
               </div>
 
               {/* Quick Emotion Expression Triggers + Lip-Sync Meter */}
-              <div className='absolute right-3 bottom-3 left-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background/85 p-2 backdrop-blur-md'>
+              <div className='absolute right-3 bottom-3 left-3 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background/85 p-2 backdrop-blur-md'>
                 <div className='flex flex-wrap items-center gap-1'>
                   <Smile className='mr-1 h-3.5 w-3.5 text-muted-foreground' />
                   {Object.entries(EMOTION_MAP).map(([key, info]) => (
@@ -488,28 +606,50 @@ export function Chats() {
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <div>
                   <CardTitle className='flex items-center gap-2 text-lg'>
-                    <span>Ryza-sensei — Offline & Local AI Tutor</span>
+                    <span>Ryza-sensei — Tutor AI Bahasa Jepang</span>
                     <Badge variant='outline' className='font-mono text-[11px]'>
                       {llmProviderLabel}
                     </Badge>
                   </CardTitle>
                   <CardDescription>
-                    Connected to Local LLM (Ollama WSL2-to-Windows Gateway) + Offline OpenJLPT SQLite Sensei Engine
+                    {isIndo
+                      ? 'Penjelasan dalam Bahasa Indonesia + Kalimat Jepang dengan suara karakter Windows VOICEVOX'
+                      : 'Connected to Local LLM (Ollama) + Offline OpenJLPT SQLite Sensei Engine'}
                   </CardDescription>
                 </div>
                 <Button variant='ghost' size='sm' onClick={handleClearChat}>
                   <Trash2 className='mr-1 h-3.5 w-3.5' />
-                  Reset Memory
+                  {isIndo ? 'Hapus Chat' : 'Reset Memory'}
                 </Button>
               </div>
 
               {/* Study Mode Selector Pills */}
               <div className='mt-2 flex flex-wrap gap-1.5'>
                 {[
-                  { id: 'sensei', label: '🎓 N4/N3 Grammar & Vocab Sensei' },
-                  { id: 'roleplay', label: '☕ Anime Cafe Conversation Roleplay' },
-                  { id: 'grammar', label: '🔍 Sentence Nuance Breakdown' },
-                  { id: 'quiz', label: '⚡ Interactive JLPT Quiz Partner' },
+                  {
+                    id: 'sensei',
+                    label: isIndo
+                      ? '🎓 Sensei Grammar & Kosakata N4/N3'
+                      : '🎓 N4/N3 Grammar & Vocab Sensei',
+                  },
+                  {
+                    id: 'roleplay',
+                    label: isIndo
+                      ? '☕ Roleplay Percakapan Kafe Anime'
+                      : '☕ Anime Cafe Conversation Roleplay',
+                  },
+                  {
+                    id: 'grammar',
+                    label: isIndo
+                      ? '🔍 Bedah Kalimat & Partikel'
+                      : '🔍 Sentence Nuance Breakdown',
+                  },
+                  {
+                    id: 'quiz',
+                    label: isIndo
+                      ? '⚡ Kuis Interaktif JLPT'
+                      : '⚡ Interactive JLPT Quiz Partner',
+                  },
                 ].map((m) => (
                   <Button
                     key={m.id}
@@ -566,7 +706,7 @@ export function Chats() {
                             }}
                           >
                             <Volume2 className='mr-1 h-3 w-3 text-violet-500' />
-                            Replay VOICEVOX
+                            VOICEVOX
                           </Button>
                         </div>
                       )}
@@ -581,7 +721,7 @@ export function Chats() {
 
               {/* Quick Study Prompts */}
               <div className='mb-3 flex flex-wrap gap-1.5'>
-                {QUICK_PROMPTS.map((qp) => (
+                {quickPrompts.map((qp) => (
                   <Button
                     key={qp.label}
                     variant='secondary'
@@ -605,14 +745,24 @@ export function Chats() {
                 className='flex items-center gap-2'
               >
                 <Input
-                  placeholder='Ask Ryza-sensei any JLPT N4/N3 grammar, word (e.g. 諦める, 約束, 〜てあげる), or practice Japanese...'
+                  placeholder={
+                    isIndo
+                      ? 'Tanya Ryza-sensei tentang kosakata/grammar JLPT N4/N3 (misal: 諦める, 約束, 〜てあげる)...'
+                      : 'Ask Ryza-sensei any JLPT N4/N3 grammar or word (e.g. 諦める, 約束, 〜てあげる)...'
+                  }
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   disabled={sending}
                 />
                 <Button type='submit' disabled={sending}>
                   <Send className='mr-1.5 h-4 w-4' />
-                  {sending ? 'Thinking...' : 'Send'}
+                  {sending
+                    ? isIndo
+                      ? 'Berpikir...'
+                      : 'Thinking...'
+                    : isIndo
+                      ? 'Kirim'
+                      : 'Send'}
                 </Button>
               </form>
             </CardContent>

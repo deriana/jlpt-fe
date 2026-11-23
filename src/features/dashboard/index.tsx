@@ -44,6 +44,7 @@ import {
   api,
   type DashboardSummary,
   speakJapaneseWithVoicevox,
+  useAppLanguage,
 } from '@/lib/jlpt-api'
 
 const FALLBACK_SUMMARY: DashboardSummary = {
@@ -142,6 +143,7 @@ const FALLBACK_SUMMARY: DashboardSummary = {
 }
 
 export function Dashboard() {
+  const { tr } = useAppLanguage()
   const [summary, setSummary] = useState<DashboardSummary>(FALLBACK_SUMMARY)
   const [loading, setLoading] = useState(false)
 
@@ -434,7 +436,7 @@ export function Dashboard() {
                             </Badge>
                           </div>
                           <p className='line-clamp-1 text-xs text-muted-foreground'>
-                            {ws.meaning}
+                            {tr(ws.meaning)}
                           </p>
                         </div>
                       </div>
@@ -559,7 +561,7 @@ export function Dashboard() {
                       </div>
                       <div className='mt-2 text-2xl font-bold'>{ws.term}</div>
                       <div className='text-sm text-muted-foreground'>{ws.reading}</div>
-                      <p className='mt-2 text-sm'>{ws.meaning}</p>
+                      <p className='mt-2 text-sm'>{tr(ws.meaning)}</p>
                     </div>
                     <div className='mt-4 flex gap-2'>
                       <Button

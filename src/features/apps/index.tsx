@@ -38,6 +38,7 @@ import {
   type MediaPreset,
   type MinedSentence,
   speakJapaneseWithVoicevox,
+  useAppLanguage,
 } from '@/lib/jlpt-api'
 
 const FALLBACK_PRESETS: MediaPreset[] = [
@@ -93,6 +94,7 @@ const FALLBACK_PRESETS: MediaPreset[] = [
 ]
 
 export function Apps() {
+  const { tr } = useAppLanguage()
   const [presets, setPresets] = useState<MediaPreset[]>(FALLBACK_PRESETS)
   const [selectedPreset, setSelectedPreset] = useState<MediaPreset>(FALLBACK_PRESETS[0])
   const [cues, setCues] = useState<MediaCue[]>(FALLBACK_PRESETS[0].cues)
@@ -344,7 +346,7 @@ export function Apps() {
 
                         <p className='text-lg font-bold tracking-wide'>{cue.sentence}</p>
                         {cue.translation && (
-                          <p className='text-sm text-muted-foreground'>{cue.translation}</p>
+                          <p className='text-sm text-muted-foreground'>{tr(cue.translation)}</p>
                         )}
                       </div>
 
@@ -395,7 +397,7 @@ export function Apps() {
                                   ({tok.reading})
                                 </span>
                                 <span className='ml-1.5 text-muted-foreground'>
-                                  {tok.meanings.slice(0, 2).join(', ')}
+                                  {tr(tok.meanings.slice(0, 2).join(', '))}
                                 </span>
                               </div>
                               <Button
@@ -525,7 +527,7 @@ export function Apps() {
                       </div>
                       <p className='font-bold'>{m.sentence}</p>
                       {m.translation && (
-                        <p className='text-xs text-muted-foreground'>{m.translation}</p>
+                        <p className='text-xs text-muted-foreground'>{tr(m.translation)}</p>
                       )}
                     </div>
                     <Button

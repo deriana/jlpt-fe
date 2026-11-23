@@ -23,10 +23,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   api,
+  DEFAULT_VOICEVOX_VOICES,
   type TTSStatus,
   type UserProfile,
   getSelectedVoiceId,
   setSelectedVoiceId,
+  getConfiguredVoicevoxUrl,
+  setConfiguredVoicevoxUrl,
+  probeWindowsVoicevoxDirect,
   speakJapaneseWithVoicevox,
 } from '@/lib/jlpt-api'
 
@@ -59,9 +63,10 @@ export function SettingsProfile() {
 
   const loadSettings = async () => {
     try {
-      const [uRes, hRes] = await Promise.all([
+      const [uRes, hRes, directProbe] = await Promise.all([
         api.get<UserProfile>('/auth/me'),
         api.get('/health'),
+        probeWindowsVoicevoxDirect(),
       ])
       if (uRes.data) {
         setProfile(uRes.data)
@@ -69,9 +74,14 @@ export function SettingsProfile() {
       if (hRes.data) {
         if (hRes.data.windows_host_ip) setWindowsHostIp(hRes.data.windows_host_ip)
         if (hRes.data.tts) {
-          setTtsStatus(hRes.data.tts)
-          setVoicevoxUrl(hRes.data.tts.configured_url || 'http://127.0.0.1:50021')
-          setSpeakerId(hRes.data.tts.active_speaker_id || '3')
+          setTtsStatus({
+            ...hRes.data.tts,
+            engine_online: directProbe.online || hRes.data.tts.engine_online,
+            resolved_url: directProbe.online ? directProbe.baseUrl : hRes.data.tts.resolved_url,
+            voices: directProbe.voices?.length ? directProbe.voices : DEFAULT_VOICEVOX_VOICES,
+          })
+          setVoicevoxUrl(getConfiguredVoicevoxUrl() || hRes.data.tts.configured_url || 'http://127.0.0.1:50021')
+          setSpeakerId(getSelectedVoiceId() || hRes.data.tts.active_speaker_id || '3')
         }
         if (hRes.data.llm) {
           setLlmUrl(hRes.data.llm.configured_url || 'http://127.0.0.1:11434/v1')
@@ -110,6 +120,7 @@ export function SettingsProfile() {
 
   const handleSaveEngineSettings = async () => {
     setSelectedVoiceId(speakerId)
+    setConfiguredVoicevoxUrl(voicevoxUrl)
     try {
       await api.put('/settings', {
         voicevox_url: voicevoxUrl,

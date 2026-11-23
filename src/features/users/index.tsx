@@ -33,6 +33,7 @@ import {
   type KanjiItem,
   type GrammarItem,
   speakJapaneseWithVoicevox,
+  useAppLanguage,
 } from '@/lib/jlpt-api'
 
 const FALLBACK_VOCAB: VocabItem[] = [
@@ -108,6 +109,7 @@ const FALLBACK_GRAMMAR: GrammarItem[] = [
 ]
 
 export function Users() {
+  const { tr } = useAppLanguage()
   const [activeTab, setActiveTab] = useState<'vocab' | 'kanji' | 'grammar'>('vocab')
   const [level, setLevel] = useState<string>('N4')
   const [query, setQuery] = useState<string>('')
@@ -319,7 +321,7 @@ export function Users() {
                       <span className='text-xs text-muted-foreground'>({v.romaji})</span>
                     </div>
                     <CardDescription className='mt-1 font-medium text-foreground'>
-                      {v.meanings.join('; ')}
+                      {tr(v.meanings.join('; '))}
                     </CardDescription>
                   </CardHeader>
 
@@ -327,7 +329,7 @@ export function Users() {
                     {v.examples && v.examples.length > 0 && (
                       <div className='rounded-lg border bg-muted/40 p-2.5 text-xs'>
                         <p className='font-semibold text-foreground'>{v.examples[0].ja}</p>
-                        <p className='mt-0.5 text-muted-foreground'>{v.examples[0].en}</p>
+                        <p className='mt-0.5 text-muted-foreground'>{tr(v.examples[0].en)}</p>
                       </div>
                     )}
 
@@ -375,7 +377,7 @@ export function Users() {
                       </div>
                       <div>
                         <div className='text-sm font-bold'>
-                          {k.meanings.slice(0, 3).join(', ')}
+                          {tr(k.meanings.slice(0, 3).join(', '))}
                         </div>
                         <div className='mt-1 text-xs text-emerald-600 dark:text-emerald-400'>
                           音: {k.onyomi.slice(0, 2).join(', ') || '—'}
@@ -464,7 +466,7 @@ export function Users() {
                       {g.pattern}
                     </CardTitle>
                     <CardDescription className='font-semibold text-foreground'>
-                      {g.meaning}
+                      {tr(g.meaning)}
                     </CardDescription>
                   </CardHeader>
 
@@ -485,7 +487,7 @@ export function Users() {
                             <Volume2 className='h-3.5 w-3.5 text-violet-500' />
                           </Button>
                         </div>
-                        <p className='mt-1 text-muted-foreground'>{g.examples[0].en}</p>
+                        <p className='mt-1 text-muted-foreground'>{tr(g.examples[0].en)}</p>
                       </div>
                     )}
                     {g.notes && (
