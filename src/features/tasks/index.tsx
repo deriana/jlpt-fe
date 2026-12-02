@@ -838,11 +838,11 @@ export function Tasks() {
 
                   {/* Interactive Tilted & Swipable Card Stack */}
                   <div className='relative mx-auto flex min-h-[390px] items-center justify-center py-4 select-none sm:min-h-[420px]'>
-                    {/* Back Card #2 (Tilted Right) */}
+                    {/* Back Card #2 (Tilted Right, Fuji Mist Slate) */}
                     {nextCard2 && (
                       <div
                         aria-hidden='true'
-                        className='pointer-events-none absolute inset-x-6 top-6 bottom-2 rounded-3xl border border-amber-400/35 bg-amber-100/70 transition-transform duration-200 dark:border-amber-400/20 dark:bg-amber-500/10'
+                        className='pointer-events-none absolute inset-x-6 top-6 bottom-2 rounded-3xl border border-[#8FAAC5]/45 bg-[#CBD6E2]/55 transition-transform duration-200 dark:border-[#8FAAC5]/22 dark:bg-[#38506B]/32'
                         style={{
                           transform:
                             'translateX(18px) translateY(8px) rotate(4deg) scale(0.94)',

@@ -260,7 +260,7 @@ export function Dashboard() {
       progress: `${kanjiLearned}/${kanjiTotal}`,
       pct: Math.round((kanjiLearned / Math.max(1, kanjiTotal)) * 100),
       icon: TextAa,
-      iconBg: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+      iconBg: 'bg-[#CBD6E2]/55 text-[#38506B] dark:bg-[#8FAAC5]/18 dark:text-[#CBD6E2]',
       url: '/tasks',
     },
     {
@@ -268,7 +268,7 @@ export function Dashboard() {
       progress: `${grammarLearned}/${grammarTotal}`,
       pct: Math.round((grammarLearned / Math.max(1, grammarTotal)) * 100),
       icon: BookBookmark,
-      iconBg: 'bg-amber-500/14 text-amber-700 dark:text-amber-300',
+      iconBg: 'bg-[#F79476]/24 text-[#8E1F1A] dark:bg-[#F79476]/16 dark:text-[#F79476]',
       url: '/users',
     },
   ]
@@ -290,7 +290,7 @@ export function Dashboard() {
       description: 'Cocokkan subtitle SRT atau lirik LRC dengan kosakata JLPT.',
       url: '/apps',
       icon: FilmStrip,
-      tint: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
+      tint: 'bg-[#CBD6E2]/55 text-[#38506B] dark:bg-[#8FAAC5]/18 dark:text-[#CBD6E2]',
     },
     {
       category: 'Kamus Lokal',
@@ -299,7 +299,7 @@ export function Dashboard() {
       description: 'Cari arti, bacaan kana, dan contoh pola kalimat secara offline.',
       url: '/users',
       icon: BookOpenText,
-      tint: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+      tint: 'bg-[#F79476]/24 text-[#8E1F1A] dark:bg-[#F79476]/16 dark:text-[#F79476]',
     },
   ]
 
@@ -319,52 +319,52 @@ export function Dashboard() {
         <div className='grid grid-cols-1 gap-6 xl:grid-cols-12'>
           {/* Left Main Study Column */}
           <div className='space-y-6 xl:col-span-8'>
-            {/* Study Focus Hero Banner */}
+            {/* Study Focus Hero Banner: Momiji Maple Crimson canopy framing Mount Fuji */}
             <section
               aria-label='Fokus belajar hari ini'
-              className='relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground sm:p-7'
+              className='relative overflow-hidden rounded-2xl bg-[linear-gradient(125deg,#8E1F1A_0%,#B82B3C_58%,#C83244_100%)] p-6 text-white sm:p-7 dark:bg-[linear-gradient(125deg,#7A1A17_0%,#A42435_60%,#B82B3C_100%)]'
             >
-              {/* Subtle geometric Japanese wave linework, purely decorative */}
+              {/* Subtle Mount Fuji silhouette & warm persimmon sun linework, purely decorative */}
               <svg
                 aria-hidden='true'
-                viewBox='0 0 320 200'
+                viewBox='0 0 360 200'
                 fill='none'
-                className='pointer-events-none absolute -end-6 -bottom-8 h-48 w-64 text-primary-foreground/12'
+                className='pointer-events-none absolute -end-4 -bottom-2 h-44 w-72 text-white/18'
               >
-                <circle
-                  cx='220'
-                  cy='120'
-                  r='96'
+                <path
+                  d='M40 190L178 44C185 37 195 37 202 44L340 190'
                   stroke='currentColor'
-                  strokeWidth='1.5'
+                  strokeWidth='2'
+                  strokeLinecap='round'
+                />
+                <path
+                  d='M138 86L164 98L190 80L214 96L242 86'
+                  stroke='currentColor'
+                  strokeWidth='1.75'
+                  strokeLinecap='round'
+                  strokeLinejoin='round'
                 />
                 <circle
-                  cx='220'
-                  cy='120'
-                  r='68'
-                  stroke='currentColor'
-                  strokeWidth='1.5'
-                />
-                <circle
-                  cx='220'
-                  cy='120'
-                  r='40'
-                  stroke='currentColor'
-                  strokeWidth='1.5'
+                  cx='286'
+                  cy='48'
+                  r='22'
+                  stroke='#F79476'
+                  strokeOpacity='0.55'
+                  strokeWidth='2'
                 />
               </svg>
 
               <div className='relative z-10 flex flex-col gap-5'>
                 <div className='max-w-xl space-y-2.5'>
-                  <p className='text-xs font-semibold tracking-wider text-primary-foreground/80 uppercase'>
+                  <p className='text-xs font-semibold tracking-wider text-[#FFD5C7] uppercase'>
                     Target JLPT N4 &amp; N3
                   </p>
-                  <h1 className='text-2xl leading-tight font-bold tracking-tight sm:text-[28px]'>
+                  <h1 className='text-2xl leading-tight font-bold tracking-tight text-white sm:text-[28px]'>
                     Lanjutkan Penguasaan Kanji dan Kosakata Harian
                   </h1>
-                  <p className='text-sm leading-relaxed text-primary-foreground/85'>
+                  <p className='text-sm leading-relaxed text-white/88'>
                     Cakupan materi gabungan saat ini{' '}
-                    <strong className='font-bold text-primary-foreground'>
+                    <strong className='font-bold text-white'>
                       {summary.n4_n3_combined_coverage}%
                     </strong>{' '}
                     dari target {summary.target_coverage_goal_pct}%. Proyeksi 6
@@ -376,7 +376,7 @@ export function Dashboard() {
                   <div className='flex shrink-0 items-center gap-2.5'>
                     <Button
                       asChild
-                      className='h-10 rounded-full bg-white px-5 text-sm font-semibold text-[#141622] shadow-xs hover:bg-white/92'
+                      className='h-10 rounded-full bg-white px-5 text-sm font-semibold text-[#1D2D3E] shadow-xs hover:bg-[#F3F6FA]'
                     >
                       <Link to='/tasks'>
                         <span>Review {summary.due_cards_count} Kartu</span>
@@ -394,7 +394,7 @@ export function Dashboard() {
                       onClick={fetchSummary}
                       disabled={loading}
                       aria-label='Muat ulang data dashboard'
-                      className='h-10 gap-1.5 rounded-full bg-white/15 px-3.5 text-xs font-semibold text-primary-foreground hover:bg-white/24 hover:text-primary-foreground'
+                      className='h-10 gap-1.5 rounded-full bg-white/16 px-3.5 text-xs font-semibold text-white hover:bg-white/24 hover:text-white'
                     >
                       <ArrowClockwise
                         size={15}
@@ -407,7 +407,7 @@ export function Dashboard() {
                   </div>
 
                   {isOfflinePreview && (
-                    <p className='inline-flex items-center gap-1.5 rounded-full bg-white/14 px-3 py-1.5 text-xs font-medium text-primary-foreground/95'>
+                    <p className='inline-flex items-center gap-1.5 rounded-full bg-black/18 px-3 py-1.5 text-xs font-medium text-white/92'>
                       <WarningCircle
                         size={14}
                         weight='duotone'

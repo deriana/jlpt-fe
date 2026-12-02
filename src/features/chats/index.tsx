@@ -558,15 +558,15 @@ export function Chats() {
 
       <Main className='px-4 py-5 sm:px-6'>
         <div className='grid grid-cols-1 gap-5 md:grid-cols-12 md:items-stretch'>
-          {/* LEFT: Grok-Style Interactive 3D / Live2D Companion Stage */}
+          {/* LEFT: Grok-Style Interactive 3D / Live2D Companion Stage (Fuji Night Slate) */}
           <section
             aria-label='Panggung karakter Live2D interaktif'
-            className='relative flex min-h-[520px] flex-col overflow-hidden rounded-3xl border border-border/75 bg-[#12141E] text-white md:col-span-6 md:min-h-[calc(100svh-7.25rem)]'
+            className='relative flex min-h-[520px] flex-col overflow-hidden rounded-3xl border border-border/75 bg-[#1B2838] text-white md:col-span-6 md:min-h-[calc(100svh-7.25rem)]'
           >
-            {/* Subtle studio backdrop spotlight behind character */}
+            {/* Subtle Kawaguchiko mist & warm autumn spotlight behind character */}
             <div
               aria-hidden='true'
-              className='pointer-events-none absolute inset-0 bg-[radial-gradient(68%_56%_at_50%_40%,rgba(123,110,246,0.22)_0%,rgba(18,20,30,0)_72%)]'
+              className='pointer-events-none absolute inset-0 bg-[radial-gradient(66%_54%_at_50%_38%,rgba(143,170,197,0.22)_0%,rgba(27,40,56,0)_72%)]'
             />
 
             {/* Top Floating Companion Header */}
