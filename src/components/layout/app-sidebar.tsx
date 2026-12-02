@@ -29,7 +29,7 @@ function SidebarThemeToggle() {
             ? 'Switch to light mode'
             : 'Switch to dark mode'
         }
-        className='mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-muted text-foreground transition-colors hover:bg-secondary hover:text-secondary-foreground'
+        className='mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-sidebar-foreground transition-colors hover:bg-white/18'
       >
         {resolvedTheme === 'dark' ? (
           <Sun size={18} weight='duotone' aria-hidden='true' />
@@ -44,7 +44,7 @@ function SidebarThemeToggle() {
     <div
       role='group'
       aria-label='Theme mode'
-      className='grid grid-cols-2 gap-1 rounded-full bg-muted p-1'
+      className='grid grid-cols-2 gap-1 rounded-full bg-white/10 p-1'
     >
       <button
         type='button'
@@ -52,8 +52,8 @@ function SidebarThemeToggle() {
         aria-pressed={resolvedTheme === 'light'}
         className={`flex h-8 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors ${
           resolvedTheme === 'light'
-            ? 'bg-foreground text-background shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
+            ? 'bg-white text-[#1d2d3e] shadow-xs'
+            : 'text-sidebar-foreground/75 hover:text-white'
         }`}
       >
         <Sun size={15} weight='duotone' aria-hidden='true' />
@@ -65,8 +65,8 @@ function SidebarThemeToggle() {
         aria-pressed={resolvedTheme === 'dark'}
         className={`flex h-8 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-colors ${
           resolvedTheme === 'dark'
-            ? 'bg-foreground text-background shadow-xs'
-            : 'text-muted-foreground hover:text-foreground'
+            ? 'bg-white text-[#1d2d3e] shadow-xs'
+            : 'text-sidebar-foreground/75 hover:text-white'
         }`}
       >
         <Moon size={15} weight='duotone' aria-hidden='true' />
@@ -89,10 +89,10 @@ export function AppSidebar() {
             <GraduationCap size={19} weight='duotone' aria-hidden='true' />
           </span>
           <div className='grid flex-1 text-start leading-tight group-data-[collapsible=icon]:hidden'>
-            <span className='truncate text-[15px] font-bold tracking-tight text-foreground'>
+            <span className='truncate text-[15px] font-bold tracking-tight text-white'>
               JLPTMaster
             </span>
-            <span className='truncate text-[11px] font-medium text-muted-foreground'>
+            <span className='truncate text-[11px] font-medium text-[#CBD6E2]/80'>
               日本語 N4 &amp; N3 Studio
             </span>
           </div>

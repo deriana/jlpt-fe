@@ -49,13 +49,15 @@ export function NavUser({ user }: NavUserProps) {
                 className='rounded-xl data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center'
               >
                 <Avatar className='h-8 w-8 shrink-0 rounded-xl'>
-                  <AvatarFallback className='rounded-xl bg-secondary text-xs font-bold text-secondary-foreground'>
+                  <AvatarFallback className='rounded-xl bg-[#F79476]/22 text-xs font-bold text-[#F79476]'>
                     {initials}
                   </AvatarFallback>
                 </Avatar>
                 <div className='grid flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden'>
-                  <span className='truncate font-semibold'>{user.name}</span>
-                  <span className='truncate text-xs text-muted-foreground'>
+                  <span className='truncate font-semibold text-white'>
+                    {user.name}
+                  </span>
+                  <span className='truncate text-xs text-[#CBD6E2]/75'>
                     {user.email}
                   </span>
                 </div>
@@ -63,7 +65,7 @@ export function NavUser({ user }: NavUserProps) {
                   size={15}
                   weight='bold'
                   aria-hidden='true'
-                  className='ms-auto text-muted-foreground group-data-[collapsible=icon]:hidden'
+                  className='ms-auto text-[#CBD6E2]/70 group-data-[collapsible=icon]:hidden'
                 />
               </SidebarMenuButton>
             </DropdownMenuTrigger>
