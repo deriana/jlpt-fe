@@ -1,81 +1,89 @@
 :root {
   color-scheme: light;
   --radius: 1rem;
-  /* Clean Study Studio Light Palette: soft cool-neutral canvas + crisp white cards + Fuji Violet accent */
-  --background: oklch(0.968 0.007 276);
-  --foreground: oklch(0.205 0.02 272);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.205 0.02 272);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.205 0.02 272);
-  --primary: oklch(0.525 0.19 278);
-  --primary-foreground: oklch(0.99 0.004 276);
-  --secondary: oklch(0.946 0.026 280);
-  --secondary-foreground: oklch(0.44 0.185 278);
-  --muted: oklch(0.944 0.009 276);
-  --muted-foreground: oklch(0.495 0.028 272);
-  --accent: oklch(0.946 0.026 280);
-  --accent-foreground: oklch(0.44 0.185 278);
-  --destructive: oklch(0.56 0.21 25);
-  --border: oklch(0.918 0.011 276);
-  --input: oklch(0.895 0.013 276);
-  --ring: oklch(0.525 0.19 278);
-  --chart-1: oklch(0.525 0.19 278);
-  --chart-2: oklch(0.76 0.095 280);
-  --chart-3: oklch(0.58 0.13 162);
-  --chart-4: oklch(0.74 0.14 78);
-  --chart-5: oklch(0.64 0.16 20);
+  /* Momiji & Mount Fuji Light Architecture:
+     - Canvas: Fuji Snow Mist (#E9EFF6 from #CBD6E2)
+     - Sidebar: Deep Fuji Slate Navy (#2A3E54 from #38506B)
+     - Primary Accent: Momiji Crimson (#C22F41 / #8E1F1A)
+     - Warm Highlight: Persimmon Coral (#F79476)
+     - Secondary Data: Kawaguchiko Lake Blue (#8FAAC5) */
+  --background: #e9eff6;
+  --foreground: #1d2d3e;
+  --card: rgba(255, 255, 255, 0.88);
+  --card-foreground: #1d2d3e;
+  --popover: #ffffff;
+  --popover-foreground: #1d2d3e;
+  --primary: #c22f41;
+  --primary-foreground: #ffffff;
+  --secondary: #fae9e7;
+  --secondary-foreground: #8e1f1a;
+  --muted: #dce5ef;
+  --muted-foreground: #465e77;
+  --accent: #dce5ef;
+  --accent-foreground: #263a4f;
+  --destructive: #a31f1a;
+  --border: #cfdbe7;
+  --input: #c3d2e2;
+  --ring: #c22f41;
+  --chart-1: #c22f41;
+  --chart-2: #8faac5;
+  --chart-3: #38506b;
+  --chart-4: #f79476;
+  --chart-5: #8e1f1a;
 
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.27 0.022 272);
-  --sidebar-primary: oklch(0.525 0.19 278);
-  --sidebar-primary-foreground: oklch(0.99 0.004 276);
-  --sidebar-accent: oklch(0.946 0.026 280);
-  --sidebar-accent-foreground: oklch(0.44 0.185 278);
-  --sidebar-border: oklch(0.928 0.009 276);
-  --sidebar-ring: oklch(0.525 0.19 278);
+  /* Deep Fuji Slate Sidebar (anchors the entire studio) */
+  --sidebar: #2a3e54;
+  --sidebar-foreground: #e6eef6;
+  --sidebar-primary: #c83244;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #364f6b;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(203, 214, 226, 0.14);
+  --sidebar-ring: #f79476;
 
-  /* Soft top ambient wash for the study canvas */
-  --canvas-wash: oklch(0.88 0.055 282 / 22%);
+  /* Atmospheric Fuji mist + subtle autumn persimmon light */
+  --canvas-wash-cool: rgba(143, 170, 197, 0.24);
+  --canvas-wash-warm: rgba(247, 148, 118, 0.14);
 }
 
 .dark {
   color-scheme: dark;
-  /* Clean Study Studio Dark Palette: deep charcoal canvas + lifted dark cards + luminous Fuji Violet */
-  --background: oklch(0.175 0.014 274);
-  --foreground: oklch(0.962 0.007 276);
-  --card: oklch(0.218 0.016 274);
-  --card-foreground: oklch(0.962 0.007 276);
-  --popover: oklch(0.232 0.016 274);
-  --popover-foreground: oklch(0.962 0.007 276);
-  --primary: oklch(0.62 0.195 279);
-  --primary-foreground: oklch(0.99 0.004 276);
-  --secondary: oklch(0.275 0.038 279);
-  --secondary-foreground: oklch(0.88 0.065 282);
-  --muted: oklch(0.255 0.018 274);
-  --muted-foreground: oklch(0.735 0.022 274);
-  --accent: oklch(0.282 0.04 279);
-  --accent-foreground: oklch(0.9 0.06 282);
-  --destructive: oklch(0.66 0.19 24);
-  --border: oklch(0.95 0.01 276 / 10%);
-  --input: oklch(0.95 0.01 276 / 15%);
-  --ring: oklch(0.62 0.195 279);
-  --chart-1: oklch(0.64 0.195 279);
-  --chart-2: oklch(0.44 0.095 279);
-  --chart-3: oklch(0.68 0.14 162);
-  --chart-4: oklch(0.78 0.14 78);
-  --chart-5: oklch(0.68 0.17 22);
+  /* Momiji & Mount Fuji Dark Architecture: Kawaguchiko twilight slate + Momiji lacquer + Persimmon glow */
+  --background: #15212f;
+  --foreground: #edf3f8;
+  --card: #1e2d3f;
+  --card-foreground: #edf3f8;
+  --popover: #24364b;
+  --popover-foreground: #edf3f8;
+  --primary: #d13b4d;
+  --primary-foreground: #ffffff;
+  --secondary: #3b242c;
+  --secondary-foreground: #f8a78e;
+  --muted: #26384d;
+  --muted-foreground: #9fb5cb;
+  --accent: #2c4057;
+  --accent-foreground: #edf3f8;
+  --destructive: #df4b5c;
+  --border: rgba(203, 214, 226, 0.13);
+  --input: rgba(203, 214, 226, 0.18);
+  --ring: #f79476;
+  --chart-1: #d94456;
+  --chart-2: #6685a6;
+  --chart-3: #f79476;
+  --chart-4: #8faac5;
+  --chart-5: #8e1f1a;
 
-  --sidebar: oklch(0.195 0.015 274);
-  --sidebar-foreground: oklch(0.92 0.01 276);
-  --sidebar-primary: oklch(0.62 0.195 279);
-  --sidebar-primary-foreground: oklch(0.99 0.004 276);
-  --sidebar-accent: oklch(0.275 0.038 279);
-  --sidebar-accent-foreground: oklch(0.88 0.065 282);
-  --sidebar-border: oklch(0.95 0.01 276 / 8%);
-  --sidebar-ring: oklch(0.62 0.195 279);
+  --sidebar: #111b27;
+  --sidebar-foreground: #e3ecf4;
+  --sidebar-primary: #d13b4d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1d2d40;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(203, 214, 226, 0.1);
+  --sidebar-ring: #f79476;
 
-  --canvas-wash: oklch(0.48 0.14 279 / 11%);
+  --canvas-wash-cool: rgba(143, 170, 197, 0.14);
+  --canvas-wash-warm: rgba(200, 50, 68, 0.1);
 }
 
 @theme inline {
