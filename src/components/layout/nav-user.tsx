@@ -1,14 +1,13 @@
 import { Link } from '@tanstack/react-router'
 import {
-  BadgeCheck,
   Bell,
-  ChevronsUpDown,
-  CreditCard,
-  LogOut,
-  Sparkles,
-} from 'lucide-react'
+  CaretUpDown,
+  SignOut,
+  SlidersHorizontal,
+  UserCircle,
+} from '@phosphor-icons/react'
 import useDialogState from '@/hooks/use-dialog-state'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,71 +36,80 @@ type NavUserProps = {
 export function NavUser({ user }: NavUserProps) {
   const { isMobile } = useSidebar()
   const [open, setOpen] = useDialogState()
+  const initials = user.name.slice(0, 2).toUpperCase()
 
   return (
     <>
-      <SidebarMenu>
+      <SidebarMenu className='group-data-[collapsible=icon]:items-center'>
         <SidebarMenuItem>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
                 size='lg'
-                className='data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground'
+                className='rounded-xl data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center'
               >
-                <Avatar className='h-8 w-8 rounded-lg'>
-                  <AvatarImage src={user.avatar} alt={user.name} />
-                  <AvatarFallback className='rounded-lg'>SN</AvatarFallback>
+                <Avatar className='h-8 w-8 shrink-0 rounded-xl'>
+                  <AvatarFallback className='rounded-xl bg-secondary text-xs font-bold text-secondary-foreground'>
+                    {initials}
+                  </AvatarFallback>
                 </Avatar>
-                <div className='grid flex-1 text-start text-sm leading-tight'>
+                <div className='grid flex-1 text-start text-sm leading-tight group-data-[collapsible=icon]:hidden'>
                   <span className='truncate font-semibold'>{user.name}</span>
-                  <span className='truncate text-xs'>{user.email}</span>
+                  <span className='truncate text-xs text-muted-foreground'>
+                    {user.email}
+                  </span>
                 </div>
-                <ChevronsUpDown className='ms-auto size-4' />
+                <CaretUpDown
+                  size={15}
+                  weight='bold'
+                  aria-hidden='true'
+                  className='ms-auto text-muted-foreground group-data-[collapsible=icon]:hidden'
+                />
               </SidebarMenuButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent
-              className='w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg'
+              className='w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-xl'
               side={isMobile ? 'bottom' : 'right'}
               align='end'
-              sideOffset={4}
+              sideOffset={6}
             >
               <DropdownMenuLabel className='p-0 font-normal'>
-                <div className='flex items-center gap-2 px-1 py-1.5 text-start text-sm'>
-                  <Avatar className='h-8 w-8 rounded-lg'>
-                    <AvatarImage src={user.avatar} alt={user.name} />
-                    <AvatarFallback className='rounded-lg'>SN</AvatarFallback>
+                <div className='flex items-center gap-2.5 px-2 py-2 text-start text-sm'>
+                  <Avatar className='h-8 w-8 rounded-xl'>
+                    <AvatarFallback className='rounded-xl bg-secondary text-xs font-bold text-secondary-foreground'>
+                      {initials}
+                    </AvatarFallback>
                   </Avatar>
                   <div className='grid flex-1 text-start text-sm leading-tight'>
                     <span className='truncate font-semibold'>{user.name}</span>
-                    <span className='truncate text-xs'>{user.email}</span>
+                    <span className='truncate text-xs text-muted-foreground'>
+                      {user.email}
+                    </span>
                   </div>
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem>
-                  <Sparkles />
-                  Upgrade to Pro
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuGroup>
                 <DropdownMenuItem asChild>
                   <Link to='/settings/account'>
-                    <BadgeCheck />
-                    Account
+                    <UserCircle size={17} weight='duotone' aria-hidden='true' />
+                    Akun
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to='/settings'>
-                    <CreditCard />
-                    Billing
+                    <SlidersHorizontal
+                      size={17}
+                      weight='duotone'
+                      aria-hidden='true'
+                    />
+                    Pengaturan &amp; TTS
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to='/settings/notifications'>
-                    <Bell />
-                    Notifications
+                    <Bell size={17} weight='duotone' aria-hidden='true' />
+                    Notifikasi
                   </Link>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
@@ -110,8 +118,8 @@ export function NavUser({ user }: NavUserProps) {
                 variant='destructive'
                 onClick={() => setOpen(true)}
               >
-                <LogOut />
-                Sign out
+                <SignOut size={17} weight='duotone' aria-hidden='true' />
+                Keluar
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

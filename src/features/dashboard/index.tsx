@@ -1,29 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import {
-  Flame,
-  Target,
-  Film,
-  WifiOff,
-  Volume2,
-  ArrowUpRight,
-  AlertTriangle,
-  CheckCircle2,
-  BookOpen,
-  Layers,
-  Bot,
-  RefreshCw,
-} from 'lucide-react'
+  ArrowClockwise,
+  ArrowRight,
+  BookBookmark,
+  BookOpenText,
+  Cards,
+  ChatsCircle,
+  FilmStrip,
+  Fire,
+  SpeakerHigh,
+  TextAa,
+  Translate,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import {
-  ResponsiveContainer,
-  BarChart,
   Bar,
+  BarChart,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  Tooltip,
-  CartesianGrid,
 } from 'recharts'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -33,18 +32,15 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { VoicevoxToolbar } from '@/components/voicevox-toolbar'
 import {
   api,
   type DashboardSummary,
   speakJapaneseWithVoicevox,
-  useAppLanguage,
 } from '@/lib/jlpt-api'
 
 const FALLBACK_SUMMARY: DashboardSummary = {
@@ -131,21 +127,71 @@ const FALLBACK_SUMMARY: DashboardSummary = {
     },
   ],
   weekly_activity: [
-    { date: 'Day 1', cards_reviewed: 42, minutes_studied: 32, sentences_mined: 4, offline_sessions: 1, accuracy_pct: 86 },
-    { date: 'Day 2', cards_reviewed: 55, minutes_studied: 38, sentences_mined: 6, offline_sessions: 2, accuracy_pct: 89 },
-    { date: 'Day 3', cards_reviewed: 38, minutes_studied: 30, sentences_mined: 3, offline_sessions: 1, accuracy_pct: 85 },
-    { date: 'Day 4', cards_reviewed: 64, minutes_studied: 45, sentences_mined: 8, offline_sessions: 2, accuracy_pct: 91 },
-    { date: 'Day 5', cards_reviewed: 50, minutes_studied: 35, sentences_mined: 5, offline_sessions: 1, accuracy_pct: 90 },
-    { date: 'Day 6', cards_reviewed: 72, minutes_studied: 48, sentences_mined: 9, offline_sessions: 2, accuracy_pct: 93 },
-    { date: 'Today', cards_reviewed: 48, minutes_studied: 34, sentences_mined: 4, offline_sessions: 1, accuracy_pct: 92 },
+    {
+      date: 'Sen',
+      cards_reviewed: 42,
+      minutes_studied: 32,
+      sentences_mined: 4,
+      offline_sessions: 1,
+      accuracy_pct: 86,
+    },
+    {
+      date: 'Sel',
+      cards_reviewed: 55,
+      minutes_studied: 38,
+      sentences_mined: 6,
+      offline_sessions: 2,
+      accuracy_pct: 89,
+    },
+    {
+      date: 'Rab',
+      cards_reviewed: 38,
+      minutes_studied: 30,
+      sentences_mined: 3,
+      offline_sessions: 1,
+      accuracy_pct: 85,
+    },
+    {
+      date: 'Kam',
+      cards_reviewed: 64,
+      minutes_studied: 45,
+      sentences_mined: 8,
+      offline_sessions: 2,
+      accuracy_pct: 91,
+    },
+    {
+      date: 'Jum',
+      cards_reviewed: 50,
+      minutes_studied: 35,
+      sentences_mined: 5,
+      offline_sessions: 1,
+      accuracy_pct: 90,
+    },
+    {
+      date: 'Sab',
+      cards_reviewed: 72,
+      minutes_studied: 48,
+      sentences_mined: 9,
+      offline_sessions: 2,
+      accuracy_pct: 93,
+    },
+    {
+      date: 'Hari ini',
+      cards_reviewed: 48,
+      minutes_studied: 34,
+      sentences_mined: 4,
+      offline_sessions: 1,
+      accuracy_pct: 92,
+    },
   ],
   sqlite_query_latency_ms: 0.42,
 }
 
 export function Dashboard() {
-  const { tr } = useAppLanguage()
   const [summary, setSummary] = useState<DashboardSummary>(FALLBACK_SUMMARY)
   const [loading, setLoading] = useState(false)
+  const [isOfflinePreview, setIsOfflinePreview] = useState(false)
+  const [speakingTerm, setSpeakingTerm] = useState<string | null>(null)
 
   const fetchSummary = async () => {
     setLoading(true)
@@ -153,9 +199,10 @@ export function Dashboard() {
       const res = await api.get<DashboardSummary>('/dashboard/summary')
       if (res.data) {
         setSummary(res.data)
+        setIsOfflinePreview(false)
       }
     } catch {
-      // Uses rich offline starter metrics
+      setIsOfflinePreview(true)
     } finally {
       setLoading(false)
     }
@@ -165,427 +212,639 @@ export function Dashboard() {
     fetchSummary()
   }, [])
 
+  const handleSpeak = async (term: string) => {
+    setSpeakingTerm(term)
+    try {
+      await speakJapaneseWithVoicevox(term)
+    } finally {
+      setSpeakingTerm(null)
+    }
+  }
+
+  const vocabLearned =
+    summary.n4_mastery.vocab_learned + summary.n3_mastery.vocab_learned
+  const vocabTotal =
+    summary.n4_mastery.vocab_total + summary.n3_mastery.vocab_total
+  const kanjiLearned =
+    summary.n4_mastery.kanji_learned + summary.n3_mastery.kanji_learned
+  const kanjiTotal =
+    summary.n4_mastery.kanji_total + summary.n3_mastery.kanji_total
+  const grammarLearned =
+    summary.n4_mastery.grammar_learned + summary.n3_mastery.grammar_learned
+  const grammarTotal =
+    summary.n4_mastery.grammar_total + summary.n3_mastery.grammar_total
+
+  const dailyGoalPct = Math.min(
+    100,
+    Math.round(
+      (summary.today_study_minutes / Math.max(1, summary.daily_goal_minutes)) *
+        100
+    )
+  )
+  const ringRadius = 46
+  const ringCircumference = 2 * Math.PI * ringRadius
+  const ringOffset =
+    ringCircumference - (dailyGoalPct / 100) * ringCircumference
+
+  const subjectPills = [
+    {
+      label: 'Kosakata',
+      progress: `${vocabLearned}/${vocabTotal}`,
+      pct: Math.round((vocabLearned / Math.max(1, vocabTotal)) * 100),
+      icon: Translate,
+      iconBg: 'bg-secondary text-secondary-foreground',
+      url: '/users',
+    },
+    {
+      label: 'Kanji',
+      progress: `${kanjiLearned}/${kanjiTotal}`,
+      pct: Math.round((kanjiLearned / Math.max(1, kanjiTotal)) * 100),
+      icon: TextAa,
+      iconBg: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+      url: '/tasks',
+    },
+    {
+      label: 'Tata Bahasa',
+      progress: `${grammarLearned}/${grammarTotal}`,
+      pct: Math.round((grammarLearned / Math.max(1, grammarTotal)) * 100),
+      icon: BookBookmark,
+      iconBg: 'bg-amber-500/14 text-amber-700 dark:text-amber-300',
+      url: '/users',
+    },
+  ]
+
+  const studyModules = [
+    {
+      category: 'SRS SM-2',
+      title: 'Review Kartu Harian',
+      meta: `${summary.due_cards_count} kartu menunggu`,
+      description: 'Latih ingatan kanji dan kosakata sesuai jadwal interval.',
+      url: '/tasks',
+      icon: Cards,
+      tint: 'bg-secondary text-secondary-foreground',
+    },
+    {
+      category: 'Sentence Miner',
+      title: 'Ekstrak Kalimat Anime & Lagu',
+      meta: `${summary.mined_sentences_count} kalimat tersimpan`,
+      description: 'Cocokkan subtitle SRT atau lirik LRC dengan kosakata JLPT.',
+      url: '/apps',
+      icon: FilmStrip,
+      tint: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
+    },
+    {
+      category: 'Kamus Lokal',
+      title: 'Kamus OpenJLPT N4 & N3',
+      meta: `${vocabTotal.toLocaleString()} entri aktif`,
+      description: 'Cari arti, bacaan kana, dan contoh pola kalimat secara offline.',
+      url: '/users',
+      icon: BookOpenText,
+      tint: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+    },
+  ]
+
   return (
     <>
-      <Header>
-        <div className='me-auto flex items-center gap-3'>
-          <span className='text-sm font-bold tracking-tight sm:text-base'>
-            🇯🇵 JLPTMaster Study Hub
-          </span>
-          <Badge variant='secondary' className='hidden sm:inline-flex'>
-            Target: JLPT N4 & N3 (90% Mastery)
-          </Badge>
+      <Header fixed>
+        <Search placeholder='Cari kanji, kosakata, atau halaman...' />
+        <div className='ms-auto flex shrink-0 items-center gap-2'>
+          <div className='hidden lg:flex'>
+            <VoicevoxToolbar />
+          </div>
+          <ProfileDropdown />
         </div>
-        <VoicevoxToolbar />
-        <Search />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
       </Header>
 
-      <Main>
-        <div className='mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-          <div>
-            <h1 className='text-2xl font-bold tracking-tight'>
-              Kanji, Vocabulary & Grammar Mastery Dashboard
-            </h1>
-            <p className='text-sm text-muted-foreground'>
-              Offline-first OpenJLPT SQLite analytics • Latency:{' '}
-              <span className='font-mono font-semibold text-emerald-600 dark:text-emerald-400'>
-                {summary.sqlite_query_latency_ms}ms
-              </span>
-            </p>
-          </div>
-          <div className='flex flex-wrap items-center gap-2'>
-            <Button variant='outline' size='sm' onClick={fetchSummary} disabled={loading}>
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
-            <Button asChild size='sm'>
-              <Link to='/tasks'>
-                <Layers className='mr-1.5 h-4 w-4' />
-                Review Due Cards ({summary.due_cards_count})
-              </Link>
-            </Button>
-            <Button asChild variant='secondary' size='sm'>
-              <Link to='/chats'>
-                <Bot className='mr-1.5 h-4 w-4 text-violet-500' />
-                Ask Live2D Sensei
-              </Link>
-            </Button>
-          </div>
-        </div>
+      <Main className='px-4 py-6 sm:px-6'>
+        <div className='grid grid-cols-1 gap-6 xl:grid-cols-12'>
+          {/* Left Main Study Column */}
+          <div className='space-y-6 xl:col-span-8'>
+            {/* Study Focus Hero Banner */}
+            <section
+              aria-label='Fokus belajar hari ini'
+              className='relative overflow-hidden rounded-2xl bg-primary p-6 text-primary-foreground sm:p-7'
+            >
+              {/* Subtle geometric Japanese wave linework, purely decorative */}
+              <svg
+                aria-hidden='true'
+                viewBox='0 0 320 200'
+                fill='none'
+                className='pointer-events-none absolute -end-6 -bottom-8 h-48 w-64 text-primary-foreground/12'
+              >
+                <circle
+                  cx='220'
+                  cy='120'
+                  r='96'
+                  stroke='currentColor'
+                  strokeWidth='1.5'
+                />
+                <circle
+                  cx='220'
+                  cy='120'
+                  r='68'
+                  stroke='currentColor'
+                  strokeWidth='1.5'
+                />
+                <circle
+                  cx='220'
+                  cy='120'
+                  r='40'
+                  stroke='currentColor'
+                  strokeWidth='1.5'
+                />
+              </svg>
 
-        <Tabs defaultValue='overview' className='space-y-4'>
-          <TabsList>
-            <TabsTrigger value='overview'>Mastery Overview</TabsTrigger>
-            <TabsTrigger value='n4n3'>OpenJLPT N4 vs N3 Breakdown</TabsTrigger>
-            <TabsTrigger value='weakspots'>
-              Weak-Spot Analytics ({summary.weak_spots.length})
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value='overview' className='space-y-4'>
-            {/* 4 PRD Goal & Success Metric KPI Cards */}
-            <div className='grid gap-4 sm:grid-cols-2 lg:grid-cols-4'>
-              <Card className='border-l-4 border-l-emerald-500'>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    N4 & N3 Vocabulary Coverage
-                  </CardTitle>
-                  <Target className='h-4 w-4 text-emerald-500' />
-                </CardHeader>
-                <CardContent>
-                  <div className='flex items-baseline gap-2'>
-                    <span className='text-2xl font-bold'>
+              <div className='relative z-10 flex flex-col gap-5'>
+                <div className='max-w-xl space-y-2.5'>
+                  <p className='text-xs font-semibold tracking-wider text-primary-foreground/80 uppercase'>
+                    Target JLPT N4 &amp; N3
+                  </p>
+                  <h1 className='text-2xl leading-tight font-bold tracking-tight sm:text-[28px]'>
+                    Lanjutkan Penguasaan Kanji dan Kosakata Harian
+                  </h1>
+                  <p className='text-sm leading-relaxed text-primary-foreground/85'>
+                    Cakupan materi gabungan saat ini{' '}
+                    <strong className='font-bold text-primary-foreground'>
                       {summary.n4_n3_combined_coverage}%
-                    </span>
-                    <span className='text-xs text-emerald-600 dark:text-emerald-400'>
-                      Goal: {summary.target_coverage_goal_pct}%
-                    </span>
-                  </div>
-                  <div className='mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary'>
-                    <div
-                      className='h-full bg-emerald-500 transition-all'
-                      style={{ width: `${Math.min(100, summary.n4_n3_combined_coverage)}%` }}
-                    />
-                  </div>
-                  <p className='mt-1.5 text-xs text-muted-foreground'>
-                    6-Month Projection:{' '}
-                    <span className='font-semibold text-foreground'>
-                      {summary.six_month_projection_pct}%
-                    </span>{' '}
-                    (On Track)
+                    </strong>{' '}
+                    dari target {summary.target_coverage_goal_pct}%. Proyeksi 6
+                    bulan berada di {summary.six_month_projection_pct}%.
                   </p>
-                </CardContent>
-              </Card>
+                </div>
 
-              <Card className='border-l-4 border-l-orange-500'>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Daily Study Streak & Goal
-                  </CardTitle>
-                  <Flame className='h-4 w-4 text-orange-500' />
-                </CardHeader>
-                <CardContent>
-                  <div className='flex items-baseline gap-2'>
-                    <span className='text-2xl font-bold'>
-                      {summary.streak_days} Days
-                    </span>
-                    <Badge variant='outline' className='text-xs text-orange-600'>
-                      {summary.today_study_minutes}/{summary.daily_goal_minutes}m today
-                    </Badge>
-                  </div>
-                  <div className='mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary'>
-                    <div
-                      className='h-full bg-orange-500 transition-all'
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          (summary.today_study_minutes / summary.daily_goal_minutes) * 100
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <p className='mt-1.5 text-xs text-muted-foreground'>
-                    {summary.total_reviews_count} total SRS flashcard reviews completed
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className='border-l-4 border-l-violet-500'>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Anime & Music Immersion
-                  </CardTitle>
-                  <Film className='h-4 w-4 text-violet-500' />
-                </CardHeader>
-                <CardContent>
-                  <div className='flex items-baseline gap-2'>
-                    <span className='text-2xl font-bold'>
-                      {summary.media_deck_ratio_pct}%
-                    </span>
-                    <span className='text-xs text-violet-600 dark:text-violet-400'>
-                      Target: ≥60%
-                    </span>
-                  </div>
-                  <div className='mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary'>
-                    <div
-                      className='h-full bg-violet-500 transition-all'
-                      style={{ width: `${Math.min(100, summary.media_deck_ratio_pct)}%` }}
-                    />
-                  </div>
-                  <p className='mt-1.5 text-xs text-muted-foreground'>
-                    {summary.mined_sentences_count} timestamped sentences mined
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className='border-l-4 border-l-sky-500'>
-                <CardHeader className='flex flex-row items-center justify-between space-y-0 pb-2'>
-                  <CardTitle className='text-sm font-medium'>
-                    Offline-First Usage Rate
-                  </CardTitle>
-                  <WifiOff className='h-4 w-4 text-sky-500' />
-                </CardHeader>
-                <CardContent>
-                  <div className='flex items-baseline gap-2'>
-                    <span className='text-2xl font-bold'>
-                      {summary.offline_session_ratio}%
-                    </span>
-                    <span className='text-xs text-sky-600 dark:text-sky-400'>
-                      Target: ≥50%
-                    </span>
-                  </div>
-                  <div className='mt-2 h-2 w-full overflow-hidden rounded-full bg-secondary'>
-                    <div
-                      className='h-full bg-sky-500 transition-all'
-                      style={{ width: `${Math.min(100, summary.offline_session_ratio)}%` }}
-                    />
-                  </div>
-                  <p className='mt-1.5 text-xs text-muted-foreground'>
-                    100% functional without internet via local SQLite
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Weekly Activity Chart + Weak Spots Panel */}
-            <div className='grid grid-cols-1 gap-4 lg:grid-cols-7'>
-              <Card className='col-span-1 lg:col-span-4'>
-                <CardHeader>
-                  <CardTitle>Daily SRS Reviews & Study Minutes</CardTitle>
-                  <CardDescription>
-                    7-day retention tracking towards the 30-minute daily active study metric
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className='h-[310px] ps-0'>
-                  <ResponsiveContainer width='100%' height='100%'>
-                    <BarChart data={summary.weekly_activity}>
-                      <CartesianGrid strokeDasharray='3 3' opacity={0.18} />
-                      <XAxis
-                        dataKey='date'
-                        fontSize={12}
-                        tickLine={false}
-                        axisLine={false}
-                      />
-                      <YAxis fontSize={12} tickLine={false} axisLine={false} />
-                      <Tooltip />
-                      <Bar
-                        dataKey='cards_reviewed'
-                        name='Cards Reviewed'
-                        fill='#10b981'
-                        radius={[4, 4, 0, 0]}
-                      />
-                      <Bar
-                        dataKey='minutes_studied'
-                        name='Study Minutes'
-                        fill='#8b5cf6'
-                        radius={[4, 4, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </CardContent>
-              </Card>
-
-              <Card className='col-span-1 lg:col-span-3'>
-                <CardHeader className='flex flex-row items-center justify-between'>
-                  <div>
-                    <CardTitle className='flex items-center gap-2'>
-                      <AlertTriangle className='h-4 w-4 text-amber-500' />
-                      Priority Weak Spots
-                    </CardTitle>
-                    <CardDescription>
-                      N4 & N3 items with highest SRS lapses — click speaker for VOICEVOX audio
-                    </CardDescription>
-                  </div>
-                  <Button asChild variant='ghost' size='sm'>
-                    <Link to='/tasks'>
-                      Drill All
-                      <ArrowUpRight className='ml-1 h-3.5 w-3.5' />
-                    </Link>
-                  </Button>
-                </CardHeader>
-                <CardContent className='space-y-3'>
-                  {summary.weak_spots.map((ws) => (
-                    <div
-                      key={ws.term}
-                      className='flex items-center justify-between rounded-lg border bg-card/60 p-2.5 transition-colors hover:bg-accent/30'
+                <div className='flex flex-wrap items-center justify-between gap-3'>
+                  <div className='flex shrink-0 items-center gap-2.5'>
+                    <Button
+                      asChild
+                      className='h-10 rounded-full bg-white px-5 text-sm font-semibold text-[#141622] shadow-xs hover:bg-white/92'
                     >
-                      <div className='flex items-center gap-3'>
-                        <Button
-                          variant='secondary'
-                          size='icon'
-                          className='h-8 w-8 shrink-0'
-                          title='Play VOICEVOX Pronunciation'
-                          onClick={() => speakJapaneseWithVoicevox(ws.term)}
-                        >
-                          <Volume2 className='h-4 w-4 text-violet-500' />
-                        </Button>
-                        <div>
-                          <div className='flex items-center gap-2'>
-                            <span className='font-bold'>{ws.term}</span>
-                            <span className='text-xs text-muted-foreground'>
-                              ({ws.reading})
-                            </span>
-                            <Badge
-                              variant={ws.level === 'N4' ? 'default' : 'secondary'}
-                              className='h-4 px-1.5 text-[10px]'
-                            >
-                              {ws.level}
-                            </Badge>
-                          </div>
-                          <p className='line-clamp-1 text-xs text-muted-foreground'>
-                            {tr(ws.meaning)}
+                      <Link to='/tasks'>
+                        <span>Review {summary.due_cards_count} Kartu</span>
+                        <ArrowRight
+                          size={15}
+                          weight='bold'
+                          aria-hidden='true'
+                          className='ms-1.5'
+                        />
+                      </Link>
+                    </Button>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      onClick={fetchSummary}
+                      disabled={loading}
+                      aria-label='Muat ulang data dashboard'
+                      className='h-10 gap-1.5 rounded-full bg-white/15 px-3.5 text-xs font-semibold text-primary-foreground hover:bg-white/24 hover:text-primary-foreground'
+                    >
+                      <ArrowClockwise
+                        size={15}
+                        weight='bold'
+                        aria-hidden='true'
+                        className={loading ? 'animate-spin' : ''}
+                      />
+                      <span>Muat ulang</span>
+                    </Button>
+                  </div>
+
+                  {isOfflinePreview && (
+                    <p className='inline-flex items-center gap-1.5 rounded-full bg-white/14 px-3 py-1.5 text-xs font-medium text-primary-foreground/95'>
+                      <WarningCircle
+                        size={14}
+                        weight='duotone'
+                        aria-hidden='true'
+                      />
+                      <span>Pratinjau offline</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* 3 Subject Progress Pills */}
+            <section
+              aria-label='Ringkasan cakupan materi'
+              className='grid grid-cols-1 gap-3.5 sm:grid-cols-3'
+            >
+              {subjectPills.map((item) => (
+                <Link
+                  key={item.label}
+                  to={item.url}
+                  className='group flex items-center gap-3.5 rounded-2xl border border-border/75 bg-card p-4 transition-colors hover:border-primary/40'
+                >
+                  <span
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.iconBg}`}
+                  >
+                    <item.icon size={22} weight='duotone' aria-hidden='true' />
+                  </span>
+                  <div className='min-w-0 flex-1'>
+                    <p className='text-xs font-medium text-muted-foreground'>
+                      {item.progress} dikuasai
+                    </p>
+                    <p className='truncate text-[15px] font-bold text-foreground'>
+                      {item.label}
+                    </p>
+                  </div>
+                  <span className='text-sm font-bold text-primary'>
+                    {item.pct}%
+                  </span>
+                </Link>
+              ))}
+            </section>
+
+            {/* Main Content Tabs */}
+            <Tabs defaultValue='modules' className='space-y-5'>
+              <div className='flex flex-wrap items-center justify-between gap-3'>
+                <h2 className='text-lg font-bold tracking-tight text-foreground'>
+                  Ruang Belajar
+                </h2>
+                <TabsList className='h-auto flex-wrap rounded-full bg-card p-1 border border-border/75'>
+                  <TabsTrigger
+                    value='modules'
+                    className='rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+                  >
+                    Modul &amp; Perlu Dilatih
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value='breakdown'
+                    className='rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+                  >
+                    Detail N4 vs N3
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <TabsContent value='modules' className='space-y-6'>
+                {/* Study Module Cards */}
+                <div className='grid grid-cols-1 gap-4 md:grid-cols-3'>
+                  {studyModules.map((mod) => (
+                    <Link
+                      key={mod.title}
+                      to={mod.url}
+                      className='group flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-colors hover:border-primary/45'
+                    >
+                      <div className='space-y-3.5'>
+                        <div className='flex items-center justify-between gap-2'>
+                          <span
+                            className={`flex h-10 w-10 items-center justify-center rounded-xl ${mod.tint}`}
+                          >
+                            <mod.icon
+                              size={21}
+                              weight='duotone'
+                              aria-hidden='true'
+                            />
+                          </span>
+                          <span className='rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground'>
+                            {mod.category}
+                          </span>
+                        </div>
+                        <div className='space-y-1'>
+                          <h3 className='text-[15px] font-bold text-foreground group-hover:text-primary'>
+                            {mod.title}
+                          </h3>
+                          <p className='text-xs leading-relaxed text-muted-foreground'>
+                            {mod.description}
                           </p>
                         </div>
                       </div>
-                      <div className='text-right'>
-                        <div className='text-xs font-semibold text-amber-600 dark:text-amber-400'>
-                          {ws.accuracy_rate}% Acc
-                        </div>
-                        <div className='text-[11px] text-muted-foreground'>
-                          {ws.lapses} lapses
-                        </div>
+                      <div className='mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold text-foreground'>
+                        <span>{mod.meta}</span>
+                        <ArrowRight
+                          size={15}
+                          weight='bold'
+                          aria-hidden='true'
+                          className='text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary'
+                        />
                       </div>
-                    </div>
+                    </Link>
                   ))}
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
+                </div>
 
-          <TabsContent value='n4n3' className='space-y-4'>
-            <div className='grid gap-4 md:grid-cols-2'>
-              {[summary.n4_mastery, summary.n3_mastery].map((m) => (
-                <Card key={m.level}>
-                  <CardHeader>
-                    <div className='flex items-center justify-between'>
-                      <CardTitle className='text-lg'>
-                        JLPT {m.level} OpenJLPT Mastery Tracker
+                {/* Weak-Spot Vocabulary Table */}
+                <Card className='rounded-2xl border-border/75 bg-card shadow-none'>
+                  <CardHeader className='flex flex-row items-center justify-between gap-3 pb-3'>
+                    <div>
+                      <CardTitle className='text-base font-bold'>
+                        Kosakata Perlu Diulang
                       </CardTitle>
-                      <Badge variant='outline' className='font-mono'>
-                        OpenJLPT SQLite Verified
-                      </Badge>
+                      <CardDescription className='text-xs'>
+                        Diurutkan berdasarkan frekuensi lupa tertinggi pada sesi
+                        SRS
+                      </CardDescription>
                     </div>
-                    <CardDescription>
-                      Real-time progress across official OpenJLPT {m.level} Vocabulary, Kanji & Grammar
-                    </CardDescription>
+                    <Button
+                      asChild
+                      variant='ghost'
+                      size='sm'
+                      className='rounded-full text-xs font-semibold text-primary hover:bg-secondary'
+                    >
+                      <Link to='/tasks'>Latih semua</Link>
+                    </Button>
                   </CardHeader>
-                  <CardContent className='space-y-4'>
-                    <div>
-                      <div className='mb-1 flex justify-between text-sm'>
-                        <span className='font-medium'>Vocabulary Mastery</span>
-                        <span className='font-mono text-xs'>
-                          {m.vocab_learned} / {m.vocab_total} ({m.vocab_coverage}%)
-                        </span>
+                  <CardContent className='px-4 pb-4 sm:px-6'>
+                    {summary.weak_spots.length === 0 ? (
+                      <div className='rounded-xl border border-dashed border-border py-8 text-center text-sm text-muted-foreground'>
+                        Belum ada kosakata bermasalah. Mulai sesi review SRS
+                        untuk merekam akurasi belajarmu.
                       </div>
-                      <div className='h-2.5 w-full overflow-hidden rounded-full bg-secondary'>
-                        <div
-                          className='h-full bg-emerald-500'
-                          style={{ width: `${Math.min(100, m.vocab_coverage)}%` }}
-                        />
-                      </div>
-                    </div>
+                    ) : (
+                      <div className='divide-y divide-border/65'>
+                        {summary.weak_spots.map((spot) => (
+                          <div
+                            key={`${spot.term}-${spot.level}`}
+                            className='flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1'
+                          >
+                            <div className='flex min-w-0 items-center gap-3'>
+                              <span className='flex h-10 min-w-10 items-center justify-center rounded-xl bg-secondary px-2 text-sm font-bold text-secondary-foreground'>
+                                {spot.level}
+                              </span>
+                              <div className='min-w-0'>
+                                <div className='flex items-baseline gap-2'>
+                                  <span className='text-base font-bold text-foreground'>
+                                    {spot.term}
+                                  </span>
+                                  <span className='text-xs text-muted-foreground'>
+                                    {spot.reading}
+                                  </span>
+                                </div>
+                                <p className='truncate text-xs text-muted-foreground'>
+                                  {spot.meaning}
+                                </p>
+                              </div>
+                            </div>
 
-                    <div>
-                      <div className='mb-1 flex justify-between text-sm'>
-                        <span className='font-medium'>Kanji Recognition & Readings</span>
-                        <span className='font-mono text-xs'>
-                          {m.kanji_learned} / {m.kanji_total} ({m.kanji_coverage}%)
-                        </span>
+                            <div className='flex items-center gap-3'>
+                              <div className='text-end'>
+                                <p className='text-xs font-bold text-foreground'>
+                                  {spot.accuracy_rate}%
+                                </p>
+                                <p className='text-[11px] text-muted-foreground'>
+                                  {spot.lapses}x lupa
+                                </p>
+                              </div>
+                              <Button
+                                type='button'
+                                variant='outline'
+                                size='icon'
+                                onClick={() => handleSpeak(spot.term)}
+                                disabled={speakingTerm === spot.term}
+                                aria-label={`Putar pelafalan ${spot.term}`}
+                                className='h-9 w-9 rounded-full border-border/80 hover:border-primary/40 hover:bg-secondary hover:text-secondary-foreground'
+                              >
+                                <SpeakerHigh
+                                  size={17}
+                                  weight='duotone'
+                                  aria-hidden='true'
+                                />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      <div className='h-2.5 w-full overflow-hidden rounded-full bg-secondary'>
-                        <div
-                          className='h-full bg-violet-500'
-                          style={{ width: `${Math.min(100, m.kanji_coverage)}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className='mb-1 flex justify-between text-sm'>
-                        <span className='font-medium'>Grammar Patterns & Formation</span>
-                        <span className='font-mono text-xs'>
-                          {m.grammar_learned} / {m.grammar_total} ({m.grammar_coverage}%)
-                        </span>
-                      </div>
-                      <div className='h-2.5 w-full overflow-hidden rounded-full bg-secondary'>
-                        <div
-                          className='h-full bg-amber-500'
-                          style={{ width: `${Math.min(100, m.grammar_coverage)}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className='flex gap-2 pt-2'>
-                      <Button asChild variant='outline' size='sm' className='w-full'>
-                        <Link to='/users'>
-                          <BookOpen className='mr-1.5 h-3.5 w-3.5' />
-                          Explore {m.level} Dictionary
-                        </Link>
-                      </Button>
-                      <Button asChild size='sm' className='w-full'>
-                        <Link to='/apps'>
-                          <Film className='mr-1.5 h-3.5 w-3.5' />
-                          Mine {m.level} Sentences
-                        </Link>
-                      </Button>
-                    </div>
+                    )}
                   </CardContent>
                 </Card>
-              ))}
-            </div>
-          </TabsContent>
+              </TabsContent>
 
-          <TabsContent value='weakspots' className='space-y-4'>
-            <Card>
-              <CardHeader>
-                <CardTitle>Weak-Spot Diagnostic & Remediation</CardTitle>
-                <CardDescription>
-                  Click any term to hear its Windows VOICEVOX native pronunciation or ask the Live2D AI Sensei for a mnemonic breakdown
-                </CardDescription>
+              <TabsContent value='breakdown'>
+                <div className='grid grid-cols-1 gap-4 md:grid-cols-2'>
+                  {[summary.n4_mastery, summary.n3_mastery].map((lvl) => (
+                    <Card
+                      key={lvl.level}
+                      className='rounded-2xl border-border/75 bg-card shadow-none'
+                    >
+                      <CardHeader className='pb-3'>
+                        <CardTitle className='text-base font-bold'>
+                          Penguasaan JLPT {lvl.level}
+                        </CardTitle>
+                        <CardDescription className='text-xs'>
+                          Rincian kosakata, kanji, dan tata bahasa OpenJLPT
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className='space-y-4'>
+                        {[
+                          {
+                            name: 'Kosakata',
+                            learned: lvl.vocab_learned,
+                            total: lvl.vocab_total,
+                            pct: lvl.vocab_coverage,
+                          },
+                          {
+                            name: 'Kanji',
+                            learned: lvl.kanji_learned,
+                            total: lvl.kanji_total,
+                            pct: lvl.kanji_coverage,
+                          },
+                          {
+                            name: 'Tata Bahasa',
+                            learned: lvl.grammar_learned,
+                            total: lvl.grammar_total,
+                            pct: lvl.grammar_coverage,
+                          },
+                        ].map((row) => (
+                          <div key={row.name} className='space-y-1.5'>
+                            <div className='flex items-center justify-between text-xs'>
+                              <span className='font-semibold text-foreground'>
+                                {row.name}
+                              </span>
+                              <span className='text-muted-foreground'>
+                                {row.learned}/{row.total} ({row.pct}%)
+                              </span>
+                            </div>
+                            <div className='h-2 w-full overflow-hidden rounded-full bg-muted'>
+                              <div
+                                className='h-full rounded-full bg-primary transition-all'
+                                style={{
+                                  width: `${Math.min(100, row.pct)}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          {/* Right Statistics & Companion Rail */}
+          <aside
+            aria-label='Statistik belajar dan pendamping AI'
+            className='space-y-6 xl:col-span-4'
+          >
+            {/* Daily Study Ring Card */}
+            <Card className='rounded-2xl border-border/75 bg-card shadow-none'>
+              <CardHeader className='pb-2'>
+                <CardTitle className='text-base font-bold'>
+                  Statistik Hari Ini
+                </CardTitle>
               </CardHeader>
-              <CardContent className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-                {summary.weak_spots.map((ws) => (
-                  <div
-                    key={ws.term}
-                    className='flex flex-col justify-between rounded-xl border p-4 shadow-xs'
+              <CardContent className='flex flex-col items-center text-center'>
+                <div className='relative my-2 flex h-32 w-32 items-center justify-center'>
+                  <svg
+                    viewBox='0 0 112 112'
+                    className='h-full w-full -rotate-90'
+                    aria-hidden='true'
                   >
-                    <div>
-                      <div className='flex items-center justify-between'>
-                        <Badge>{ws.level}</Badge>
-                        <span className='text-xs font-medium text-amber-500'>
-                          {ws.lapses} SRS Lapses • {ws.accuracy_rate}%
-                        </span>
-                      </div>
-                      <div className='mt-2 text-2xl font-bold'>{ws.term}</div>
-                      <div className='text-sm text-muted-foreground'>{ws.reading}</div>
-                      <p className='mt-2 text-sm'>{tr(ws.meaning)}</p>
-                    </div>
-                    <div className='mt-4 flex gap-2'>
-                      <Button
-                        variant='secondary'
-                        size='sm'
-                        className='flex-1'
-                        onClick={() => speakJapaneseWithVoicevox(ws.term)}
-                      >
-                        <Volume2 className='mr-1.5 h-3.5 w-3.5' />
-                        VOICEVOX
-                      </Button>
-                      <Button asChild variant='outline' size='sm' className='flex-1'>
-                        <Link to='/tasks'>
-                          <CheckCircle2 className='mr-1.5 h-3.5 w-3.5' />
-                          Review
-                        </Link>
-                      </Button>
-                    </div>
+                    <circle
+                      cx='56'
+                      cy='56'
+                      r={ringRadius}
+                      fill='none'
+                      stroke='currentColor'
+                      strokeWidth='9'
+                      className='text-muted'
+                    />
+                    <circle
+                      cx='56'
+                      cy='56'
+                      r={ringRadius}
+                      fill='none'
+                      stroke='currentColor'
+                      strokeWidth='9'
+                      strokeLinecap='round'
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={ringOffset}
+                      className='text-primary transition-all duration-300'
+                    />
+                  </svg>
+                  <div className='absolute inset-0 flex flex-col items-center justify-center'>
+                    <span className='text-2xl font-extrabold tracking-tight text-foreground'>
+                      {dailyGoalPct}%
+                    </span>
+                    <span className='text-[11px] font-medium text-muted-foreground'>
+                      {summary.today_study_minutes}/{summary.daily_goal_minutes}{' '}
+                      mnt
+                    </span>
                   </div>
-                ))}
+                </div>
+
+                <h3 className='mt-2 text-base font-bold text-foreground'>
+                  Target Harian Tercapai
+                </h3>
+                <p className='mt-1 text-xs text-muted-foreground'>
+                  Pertahankan ritme belajarmu agar retensi kanji tetap tinggi.
+                </p>
+
+                <div className='mt-4 grid w-full grid-cols-2 gap-2.5'>
+                  <div className='rounded-xl bg-muted/65 p-3 text-start'>
+                    <div className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>
+                      <Fire
+                        size={15}
+                        weight='duotone'
+                        aria-hidden='true'
+                        className='text-primary'
+                      />
+                      <span>Streak</span>
+                    </div>
+                    <p className='mt-1 text-lg font-bold text-foreground'>
+                      {summary.streak_days} hari
+                    </p>
+                  </div>
+                  <div className='rounded-xl bg-muted/65 p-3 text-start'>
+                    <p className='text-xs font-medium text-muted-foreground'>
+                      Total Review
+                    </p>
+                    <p className='mt-1 text-lg font-bold text-foreground'>
+                      {summary.total_reviews_count}
+                    </p>
+                  </div>
+                </div>
               </CardContent>
             </Card>
-          </TabsContent>
-        </Tabs>
+
+            {/* Weekly Activity Chart */}
+            <Card className='rounded-2xl border-border/75 bg-card shadow-none'>
+              <CardHeader className='pb-2'>
+                <CardTitle className='text-sm font-bold'>
+                  Kartu Direview per Hari (7 Hari Terakhir)
+                </CardTitle>
+                <CardDescription className='text-xs'>
+                  Bar gelap menandai sesi belajar hari ini
+                </CardDescription>
+              </CardHeader>
+              <CardContent className='pt-2'>
+                <div className='h-44 w-full'>
+                  <ResponsiveContainer width='100%' height='100%'>
+                    <BarChart
+                      data={summary.weekly_activity}
+                      margin={{ top: 8, right: 4, left: -24, bottom: 0 }}
+                    >
+                      <XAxis
+                        dataKey='date'
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                      />
+                      <Tooltip
+                        cursor={{ fill: 'var(--muted)', opacity: 0.45 }}
+                        contentStyle={{
+                          backgroundColor: 'var(--foreground)',
+                          color: 'var(--background)',
+                          borderRadius: '10px',
+                          border: 'none',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                        }}
+                        itemStyle={{ color: 'var(--background)' }}
+                        labelStyle={{ color: 'var(--background)' }}
+                      />
+                      <Bar dataKey='cards_reviewed' radius={[8, 8, 8, 8]} barSize={22}>
+                        {summary.weekly_activity.map((entry, idx) => (
+                          <Cell
+                            key={entry.date}
+                            fill={
+                              idx === summary.weekly_activity.length - 1
+                                ? 'var(--primary)'
+                                : 'var(--chart-2)'
+                            }
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Sensei Companion Card */}
+            <Card className='rounded-2xl border-border/75 bg-card shadow-none'>
+              <CardHeader className='pb-3'>
+                <CardTitle className='text-base font-bold'>
+                  Pendamping Belajar
+                </CardTitle>
+              </CardHeader>
+              <CardContent className='space-y-4'>
+                <div className='flex items-center gap-3.5'>
+                  <span className='flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-secondary-foreground'>
+                    <ChatsCircle size={24} weight='duotone' aria-hidden='true' />
+                  </span>
+                  <div className='min-w-0 flex-1'>
+                    <p className='truncate text-sm font-bold text-foreground'>
+                      Ryza-sensei
+                    </p>
+                    <p className='truncate text-xs text-muted-foreground'>
+                      Live2D AI Tutor &amp; VOICEVOX
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  asChild
+                  variant='secondary'
+                  className='h-10 w-full rounded-full font-semibold text-secondary-foreground hover:bg-primary hover:text-primary-foreground'
+                >
+                  <Link to='/chats'>Mulai Percakapan Latihan</Link>
+                </Button>
+              </CardContent>
+            </Card>
+          </aside>
+        </div>
       </Main>
     </>
   )

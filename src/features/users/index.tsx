@@ -1,31 +1,23 @@
 import { useEffect, useState } from 'react'
 import {
-  BookOpen,
-  Search as SearchIcon,
-  Volume2,
+  ArrowClockwise,
+  BookBookmark,
+  CheckCircle,
+  MagnifyingGlass,
   PlusCircle,
-  CheckCircle2,
-  Database,
-  RefreshCw,
-} from 'lucide-react'
+  SpeakerHigh,
+  TextAa,
+  Translate,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { VoicevoxToolbar } from '@/components/voicevox-toolbar'
 import {
   api,
@@ -99,7 +91,7 @@ const FALLBACK_GRAMMAR: GrammarItem[] = [
     examples: [
       {
         ja: '妹の宿題を手伝ってあげました。',
-        en: "I helped my younger sister with her homework.",
+        en: 'I helped my younger sister with her homework.',
       },
     ],
     tags: ['giving-receiving'],
@@ -110,10 +102,13 @@ const FALLBACK_GRAMMAR: GrammarItem[] = [
 
 export function Users() {
   const { tr } = useAppLanguage()
-  const [activeTab, setActiveTab] = useState<'vocab' | 'kanji' | 'grammar'>('vocab')
+  const [activeTab, setActiveTab] = useState<'vocab' | 'kanji' | 'grammar'>(
+    'vocab'
+  )
   const [level, setLevel] = useState<string>('N4')
   const [query, setQuery] = useState<string>('')
   const [loading, setLoading] = useState(false)
+  const [isOfflinePreview, setIsOfflinePreview] = useState(false)
 
   const [vocabItems, setVocabItems] = useState<VocabItem[]>(FALLBACK_VOCAB)
   const [vocabTotal, setVocabTotal] = useState(630)
@@ -121,27 +116,36 @@ export function Users() {
   const [kanjiItems, setKanjiItems] = useState<KanjiItem[]>(FALLBACK_KANJI)
   const [kanjiTotal, setKanjiTotal] = useState(169)
 
-  const [grammarItems, setGrammarItems] = useState<GrammarItem[]>(FALLBACK_GRAMMAR)
+  const [grammarItems, setGrammarItems] =
+    useState<GrammarItem[]>(FALLBACK_GRAMMAR)
   const [grammarTotal, setGrammarTotal] = useState(98)
 
   const fetchOpenJLPT = async () => {
     setLoading(true)
     try {
       if (activeTab === 'vocab') {
-        const res = await api.get<{ items: VocabItem[]; total: number }>('/jlpt/vocab', {
-          params: { level, q: query, limit: 48 },
-        })
+        const res = await api.get<{ items: VocabItem[]; total: number }>(
+          '/jlpt/vocab',
+          {
+            params: { level, q: query, limit: 48 },
+          }
+        )
         if (res.data?.items) {
           setVocabItems(res.data.items)
           setVocabTotal(res.data.total)
+          setIsOfflinePreview(false)
         }
       } else if (activeTab === 'kanji') {
-        const res = await api.get<{ items: KanjiItem[]; total: number }>('/jlpt/kanji', {
-          params: { level, q: query, limit: 60 },
-        })
+        const res = await api.get<{ items: KanjiItem[]; total: number }>(
+          '/jlpt/kanji',
+          {
+            params: { level, q: query, limit: 60 },
+          }
+        )
         if (res.data?.items) {
           setKanjiItems(res.data.items)
           setKanjiTotal(res.data.total)
+          setIsOfflinePreview(false)
         }
       } else {
         const res = await api.get<{ items: GrammarItem[]; total: number }>(
@@ -153,10 +157,11 @@ export function Users() {
         if (res.data?.items) {
           setGrammarItems(res.data.items)
           setGrammarTotal(res.data.total)
+          setIsOfflinePreview(false)
         }
       }
     } catch {
-      // Offline starter cache active
+      setIsOfflinePreview(true)
     } finally {
       setLoading(false)
     }
@@ -182,9 +187,31 @@ export function Users() {
         context_meaning: exEn,
         media_type: 'openjlpt',
       })
-      toast.success(`Added OpenJLPT ${v.level} "${v.word}" to your SRS Flashcard Deck!`)
+      toast.success(
+        `Kosakata ${v.level} "${v.word}" ditambahkan ke dek SRS Flashcards.`
+      )
     } catch {
-      toast.success(`Added "${v.word}" to offline study deck!`)
+      toast.success(`"${v.word}" ditambahkan ke antrean dek lokal.`)
+    }
+  }
+
+  const handleAddKanjiToDeck = async (k: KanjiItem) => {
+    try {
+      await api.post('/srs/cards', {
+        deck_id: k.level === 'N3' ? 2 : 1,
+        front_kanji: k.character,
+        furigana_reading: [...k.onyomi, ...k.kunyomi].join(' / '),
+        romaji: '',
+        back_meaning: k.meanings.join('; '),
+        jlpt_level: k.level,
+        pos: 'kanji',
+        context_sentence: k.words.slice(0, 4).join('、'),
+        context_meaning: `Radikal ${k.radical}, ${k.strokes} goresan`,
+        media_type: 'openjlpt',
+      })
+      toast.success(`Kanji "${k.character}" ditambahkan ke dek SRS.`)
+    } catch {
+      toast.success(`Kanji "${k.character}" ditambahkan ke antrean dek lokal.`)
     }
   }
 
@@ -202,305 +229,506 @@ export function Users() {
         level: lvl,
         status: nextStatus,
       })
-      toast.success(`Marked as ${nextStatus.toUpperCase()} in local SQLite`)
+      toast.success(`Status diubah menjadi ${nextStatus}`)
       fetchOpenJLPT()
     } catch {
-      toast.info(`Updated mastery to ${nextStatus}`)
+      toast.info(`Status lokal diubah menjadi ${nextStatus}`)
     }
   }
 
   return (
     <>
-      <Header>
-        <div className='me-auto flex items-center gap-2'>
-          <BookOpen className='h-5 w-5 text-emerald-500' />
-          <span className='font-bold'>
-            OpenJLPT Offline SQLite Dictionary (7,811 Vocab • 2,383 Kanji • 526 Grammar)
-          </span>
+      <Header fixed>
+        <Search placeholder='Cari kanji, kosakata, atau halaman...' />
+        <div className='ms-auto flex shrink-0 items-center gap-2'>
+          <div className='hidden lg:flex'>
+            <VoicevoxToolbar />
+          </div>
+          <ProfileDropdown />
         </div>
-        <VoicevoxToolbar />
-        <Search />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
       </Header>
 
-      <Main>
-        <div className='mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-          <div>
-            <h1 className='text-2xl font-bold tracking-tight'>
-              OpenJLPT Vocabulary, Kanji & Grammar Explorer
-            </h1>
-            <p className='text-sm text-muted-foreground'>
-              Powered by <span className='font-mono'>evanclan/OpenJLPT</span> in local SQLite • Zero-latency offline search, VOICEVOX audio, and 1-click deck addition
-            </p>
+      <Main className='px-4 py-6 sm:px-6'>
+        <div className='space-y-6'>
+          {/* Page Header */}
+          <div className='flex flex-col justify-between gap-3 sm:flex-row sm:items-end'>
+            <div className='space-y-1'>
+              <h1 className='text-2xl font-bold tracking-tight text-foreground'>
+                Kamus OpenJLPT
+              </h1>
+              <p className='text-sm text-muted-foreground'>
+                Jelajahi kosakata, kanji, dan pola tata bahasa JLPT dengan
+                pelafalan VOICEVOX dan simpan langsung ke kartu SRS.
+              </p>
+            </div>
+            {isOfflinePreview && (
+              <p className='inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground'>
+                <WarningCircle
+                  size={15}
+                  weight='duotone'
+                  aria-hidden='true'
+                  className='text-primary'
+                />
+                <span>Mode pratinjau offline (backend :8090 belum aktif)</span>
+              </p>
+            )}
           </div>
-          <Badge variant='outline' className='gap-1.5 py-1'>
-            <Database className='h-3.5 w-3.5 text-emerald-500' />
-            <span>10,720 Total OpenJLPT Entries Indexed</span>
-          </Badge>
-        </div>
 
-        {/* Search & JLPT Level Filter Bar */}
-        <div className='mb-5 flex flex-col gap-3 sm:flex-row sm:items-center'>
-          <div className='relative flex-1'>
-            <SearchIcon className='absolute top-2.5 left-3 h-4 w-4 text-muted-foreground' />
-            <Input
-              placeholder='Search Japanese kanji, hiragana reading, romaji, or English meaning...'
-              className='pl-9'
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && fetchOpenJLPT()}
-            />
-          </div>
-          <Button onClick={fetchOpenJLPT} disabled={loading}>
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Search SQLite
-          </Button>
-          <div className='flex flex-wrap gap-1.5'>
-            {['N4', 'N3', 'N5', 'N2', 'N1', 'ALL'].map((lvl) => (
+          {/* Unified Search & Level Filter Panel */}
+          <section
+            aria-label='Filter dan pencarian kamus'
+            className='space-y-4 rounded-2xl border border-border/75 bg-card p-4 sm:p-5'
+          >
+            <div className='flex flex-col gap-3 sm:flex-row'>
+              <div className='relative flex-1'>
+                <MagnifyingGlass
+                  size={17}
+                  weight='duotone'
+                  aria-hidden='true'
+                  className='pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted-foreground'
+                />
+                <Input
+                  placeholder='Cari kanji, hiragana, romaji, atau arti...'
+                  className='h-10 rounded-full border-border/80 bg-background/60 pl-10 text-sm shadow-none'
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && fetchOpenJLPT()}
+                />
+              </div>
               <Button
-                key={lvl}
-                size='sm'
-                variant={level === lvl ? 'default' : 'outline'}
-                onClick={() => setLevel(lvl)}
+                type='button'
+                onClick={fetchOpenJLPT}
+                disabled={loading}
+                className='h-10 rounded-full px-5 text-sm font-semibold'
               >
-                {lvl === 'ALL' ? 'All Levels' : `JLPT ${lvl}`}
+                <ArrowClockwise
+                  size={16}
+                  weight='bold'
+                  aria-hidden='true'
+                  className={`me-1.5 ${loading ? 'animate-spin' : ''}`}
+                />
+                Cari
               </Button>
-            ))}
-          </div>
-        </div>
-
-        <Tabs
-          value={activeTab}
-          onValueChange={(v) => setActiveTab(v as 'vocab' | 'kanji' | 'grammar')}
-          className='space-y-4'
-        >
-          <TabsList>
-            <TabsTrigger value='vocab'>Vocabulary ({vocabTotal})</TabsTrigger>
-            <TabsTrigger value='kanji'>Kanji Characters ({kanjiTotal})</TabsTrigger>
-            <TabsTrigger value='grammar'>Grammar Patterns ({grammarTotal})</TabsTrigger>
-          </TabsList>
-
-          {/* VOCABULARY TAB */}
-          <TabsContent value='vocab'>
-            <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-              {vocabItems.map((v) => (
-                <Card key={v.id} className='flex flex-col justify-between'>
-                  <CardHeader className='p-4 pb-2'>
-                    <div className='flex items-center justify-between'>
-                      <div className='flex items-center gap-1.5'>
-                        <Badge>{v.level}</Badge>
-                        {v.pos?.slice(0, 2).map((p) => (
-                          <Badge key={p} variant='outline' className='font-mono text-[10px]'>
-                            {p}
-                          </Badge>
-                        ))}
-                      </div>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        className={`h-6 px-2 text-xs ${
-                          v.mastery_status === 'mastered'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-muted-foreground'
-                        }`}
-                        onClick={() =>
-                          handleToggleMastery('vocab', v.id, v.level, v.mastery_status)
-                        }
-                      >
-                        <CheckCircle2 className='mr-1 h-3.5 w-3.5' />
-                        {v.mastery_status === 'mastered' ? 'Mastered' : 'Mark Learned'}
-                      </Button>
-                    </div>
-                    <div className='mt-2 flex items-baseline gap-2'>
-                      <CardTitle className='text-2xl font-extrabold'>{v.word}</CardTitle>
-                      <span className='text-sm font-medium text-emerald-600 dark:text-emerald-400'>
-                        {v.reading}
-                      </span>
-                      <span className='text-xs text-muted-foreground'>({v.romaji})</span>
-                    </div>
-                    <CardDescription className='mt-1 font-medium text-foreground'>
-                      {tr(v.meanings.join('; '))}
-                    </CardDescription>
-                  </CardHeader>
-
-                  <CardContent className='space-y-3 p-4 pt-2'>
-                    {v.examples && v.examples.length > 0 && (
-                      <div className='rounded-lg border bg-muted/40 p-2.5 text-xs'>
-                        <p className='font-semibold text-foreground'>{v.examples[0].ja}</p>
-                        <p className='mt-0.5 text-muted-foreground'>{tr(v.examples[0].en)}</p>
-                      </div>
-                    )}
-
-                    <div className='flex gap-2'>
-                      <Button
-                        variant='secondary'
-                        size='sm'
-                        className='flex-1'
-                        onClick={() => speakJapaneseWithVoicevox(v.word)}
-                      >
-                        <Volume2 className='mr-1.5 h-3.5 w-3.5 text-violet-500' />
-                        VOICEVOX
-                      </Button>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        className='flex-1'
-                        onClick={() => handleAddVocabToDeck(v)}
-                      >
-                        <PlusCircle className='mr-1.5 h-3.5 w-3.5 text-emerald-500' />
-                        Add to Deck
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
             </div>
-          </TabsContent>
 
-          {/* KANJI TAB */}
-          <TabsContent value='kanji'>
-            <div className='grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'>
-              {kanjiItems.map((k) => (
-                <Card key={k.character} className='flex flex-col justify-between'>
-                  <CardHeader className='p-4 pb-2'>
-                    <div className='flex items-center justify-between'>
-                      <Badge>{k.level}</Badge>
-                      <span className='text-xs text-muted-foreground'>
-                        {k.strokes} Strokes • Radical: {k.radical}
-                      </span>
-                    </div>
-                    <div className='mt-2 flex items-center gap-4'>
-                      <div className='flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border bg-muted/50 text-3xl font-extrabold'>
-                        {k.character}
-                      </div>
-                      <div>
-                        <div className='text-sm font-bold'>
-                          {tr(k.meanings.slice(0, 3).join(', '))}
-                        </div>
-                        <div className='mt-1 text-xs text-emerald-600 dark:text-emerald-400'>
-                          音: {k.onyomi.slice(0, 2).join(', ') || '—'}
-                        </div>
-                        <div className='text-xs text-violet-600 dark:text-violet-300'>
-                          訓: {k.kunyomi.slice(0, 2).join(', ') || '—'}
-                        </div>
-                      </div>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className='space-y-3 p-4 pt-2'>
-                    {k.words && k.words.length > 0 && (
-                      <div className='flex flex-wrap gap-1'>
-                        {k.words.slice(0, 5).map((w) => (
-                          <Badge
-                            key={w}
-                            variant='secondary'
-                            className='cursor-pointer text-[11px]'
-                            onClick={() => speakJapaneseWithVoicevox(w)}
-                          >
-                            {w} 🔊
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                    <div className='flex gap-2'>
-                      <Button
-                        variant='secondary'
-                        size='sm'
-                        className='flex-1'
-                        onClick={() => speakJapaneseWithVoicevox(k.character)}
-                      >
-                        <Volume2 className='mr-1 h-3.5 w-3.5 text-violet-500' />
-                        Speak
-                      </Button>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        className='flex-1'
-                        onClick={() =>
-                          handleToggleMastery(
-                            'kanji',
-                            k.character,
-                            k.level,
-                            k.mastery_status
-                          )
-                        }
-                      >
-                        <CheckCircle2 className='mr-1 h-3.5 w-3.5 text-emerald-500' />
-                        {k.mastery_status === 'mastered' ? 'Mastered' : 'Master'}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+            <div className='flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3.5'>
+              <div
+                role='group'
+                aria-label='Filter level JLPT'
+                className='flex flex-wrap items-center gap-1.5'
+              >
+                {['N4', 'N3', 'N5', 'N2', 'N1', 'ALL'].map((lvl) => (
+                  <button
+                    key={lvl}
+                    type='button'
+                    onClick={() => setLevel(lvl)}
+                    aria-pressed={level === lvl}
+                    className={`h-8 rounded-full px-3.5 text-xs font-semibold transition-colors ${
+                      level === lvl
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted/70 text-muted-foreground hover:bg-secondary hover:text-secondary-foreground'
+                    }`}
+                  >
+                    {lvl === 'ALL' ? 'Semua Level' : `JLPT ${lvl}`}
+                  </button>
+                ))}
+              </div>
             </div>
-          </TabsContent>
+          </section>
 
-          {/* GRAMMAR TAB */}
-          <TabsContent value='grammar'>
-            <div className='grid gap-3 md:grid-cols-2'>
-              {grammarItems.map((g) => (
-                <Card key={g.id} className='flex flex-col justify-between'>
-                  <CardHeader className='p-4 pb-2'>
-                    <div className='flex items-center justify-between'>
-                      <div className='flex items-center gap-2'>
-                        <Badge>{g.level}</Badge>
-                        <span className='font-mono text-xs text-muted-foreground'>
-                          {g.romaji}
-                        </span>
-                      </div>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        className='h-6 px-2 text-xs'
-                        onClick={() =>
-                          handleToggleMastery('grammar', g.id, g.level, g.mastery_status)
-                        }
+          {/* Category Tabs */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) =>
+              setActiveTab(v as 'vocab' | 'kanji' | 'grammar')
+            }
+            className='space-y-5'
+          >
+            <TabsList className='h-auto flex-wrap rounded-full border border-border/75 bg-card p-1'>
+              <TabsTrigger
+                value='vocab'
+                className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+              >
+                <Translate size={15} weight='duotone' aria-hidden='true' />
+                <span>Kosakata ({vocabTotal})</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value='kanji'
+                className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+              >
+                <TextAa size={15} weight='duotone' aria-hidden='true' />
+                <span>Kanji ({kanjiTotal})</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value='grammar'
+                className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+              >
+                <BookBookmark size={15} weight='duotone' aria-hidden='true' />
+                <span>Tata Bahasa ({grammarTotal})</span>
+              </TabsTrigger>
+            </TabsList>
+
+            {/* VOCABULARY TAB */}
+            <TabsContent value='vocab'>
+              {vocabItems.length === 0 ? (
+                <div className='rounded-2xl border border-dashed border-border bg-card py-12 text-center text-sm text-muted-foreground'>
+                  Tidak ada kosakata yang cocok dengan kata kunci &ldquo;{query}
+                  &rdquo;. Coba ganti level atau ejaan kana.
+                </div>
+              ) : (
+                <div className='grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'>
+                  {vocabItems.map((v) => {
+                    const isMastered = v.mastery_status === 'mastered'
+                    return (
+                      <article
+                        key={v.id}
+                        className='flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-colors hover:border-primary/35'
                       >
-                        <CheckCircle2 className='mr-1 h-3.5 w-3.5 text-emerald-500' />
-                        {g.mastery_status === 'mastered' ? 'Mastered' : 'Mark Learned'}
-                      </Button>
-                    </div>
-                    <CardTitle className='mt-2 text-xl font-bold'>
-                      {g.pattern}
-                    </CardTitle>
-                    <CardDescription className='font-semibold text-foreground'>
-                      {tr(g.meaning)}
-                    </CardDescription>
-                  </CardHeader>
+                        <div className='space-y-3'>
+                          <div className='flex items-center justify-between gap-2'>
+                            <div className='flex flex-wrap items-center gap-1.5'>
+                              <span className='rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground'>
+                                {v.level}
+                              </span>
+                              {v.pos?.slice(0, 2).map((p) => (
+                                <span
+                                  key={p}
+                                  className='rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground'
+                                >
+                                  {p}
+                                </span>
+                              ))}
+                            </div>
+                            <button
+                              type='button'
+                              onClick={() =>
+                                handleToggleMastery(
+                                  'vocab',
+                                  v.id,
+                                  v.level,
+                                  v.mastery_status
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                                isMastered
+                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-muted/70 text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              <CheckCircle
+                                size={15}
+                                weight={isMastered ? 'fill' : 'duotone'}
+                                aria-hidden='true'
+                              />
+                              <span>
+                                {isMastered ? 'Dikuasai' : 'Tandai'}
+                              </span>
+                            </button>
+                          </div>
 
-                  <CardContent className='space-y-2.5 p-4 pt-2 text-xs'>
-                    <div className='rounded-md border bg-muted/30 p-2 font-mono'>
-                      <strong>Formation:</strong> {g.formation}
-                    </div>
-                    {g.examples && g.examples.length > 0 && (
-                      <div className='rounded-md border p-2.5'>
-                        <div className='flex items-center justify-between'>
-                          <span className='font-bold text-sm'>{g.examples[0].ja}</span>
+                          <div>
+                            <div className='flex flex-wrap items-baseline gap-2'>
+                              <h3 className='text-2xl font-bold tracking-tight text-foreground'>
+                                {v.word}
+                              </h3>
+                              <span className='text-sm font-semibold text-primary'>
+                                {v.reading}
+                              </span>
+                              {v.romaji && (
+                                <span className='text-xs text-muted-foreground'>
+                                  {v.romaji}
+                                </span>
+                              )}
+                            </div>
+                            <p className='mt-1 text-sm font-medium text-foreground/90'>
+                              {tr(v.meanings.join('; '))}
+                            </p>
+                          </div>
+
+                          {v.examples && v.examples.length > 0 && (
+                            <div className='rounded-xl bg-muted/55 p-3 text-xs'>
+                              <p className='font-semibold text-foreground'>
+                                {v.examples[0].ja}
+                              </p>
+                              <p className='mt-1 text-muted-foreground'>
+                                {tr(v.examples[0].en)}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className='mt-4 flex items-center gap-2 border-t border-border/60 pt-3.5'>
                           <Button
-                            variant='ghost'
+                            type='button'
+                            variant='secondary'
                             size='sm'
-                            className='h-6 px-2'
-                            onClick={() => speakJapaneseWithVoicevox(g.examples[0].ja)}
+                            className='h-9 flex-1 rounded-full text-xs font-semibold'
+                            onClick={() => speakJapaneseWithVoicevox(v.word)}
                           >
-                            <Volume2 className='h-3.5 w-3.5 text-violet-500' />
+                            <SpeakerHigh
+                              size={16}
+                              weight='duotone'
+                              aria-hidden='true'
+                              className='me-1.5'
+                            />
+                            Dengarkan
+                          </Button>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            className='h-9 flex-1 rounded-full border-border/80 text-xs font-semibold hover:border-primary/40 hover:bg-secondary hover:text-secondary-foreground'
+                            onClick={() => handleAddVocabToDeck(v)}
+                          >
+                            <PlusCircle
+                              size={16}
+                              weight='duotone'
+                              aria-hidden='true'
+                              className='me-1.5'
+                            />
+                            Simpan SRS
                           </Button>
                         </div>
-                        <p className='mt-1 text-muted-foreground'>{tr(g.examples[0].en)}</p>
-                      </div>
-                    )}
-                    {g.notes && (
-                      <p className='line-clamp-2 text-muted-foreground'>
-                        <strong>Note:</strong> {g.notes}
-                      </p>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </TabsContent>
-        </Tabs>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* KANJI TAB */}
+            <TabsContent value='kanji'>
+              {kanjiItems.length === 0 ? (
+                <div className='rounded-2xl border border-dashed border-border bg-card py-12 text-center text-sm text-muted-foreground'>
+                  Tidak ada karakter kanji yang cocok dengan pencarianmu.
+                </div>
+              ) : (
+                <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+                  {kanjiItems.map((k) => {
+                    const isMastered = k.mastery_status === 'mastered'
+                    return (
+                      <article
+                        key={k.character}
+                        className='flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-colors hover:border-primary/35'
+                      >
+                        <div className='space-y-3'>
+                          <div className='flex items-center justify-between'>
+                            <span className='rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground'>
+                              {k.level}
+                            </span>
+                            <span className='text-xs font-medium text-muted-foreground'>
+                              {k.strokes} goresan
+                            </span>
+                          </div>
+
+                          <div className='flex items-center gap-4'>
+                            <div className='flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-muted/70 text-4xl font-bold text-foreground'>
+                              {k.character}
+                            </div>
+                            <div className='min-w-0 space-y-1'>
+                              <p className='line-clamp-2 text-sm font-bold text-foreground'>
+                                {tr(k.meanings.join(', '))}
+                              </p>
+                              <p className='truncate text-xs text-muted-foreground'>
+                                Radikal: {k.radical}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className='space-y-1.5 rounded-xl bg-muted/55 p-3 text-xs'>
+                            {k.onyomi.length > 0 && (
+                              <p className='truncate'>
+                                <span className='font-semibold text-muted-foreground'>
+                                  On:{' '}
+                                </span>
+                                <span className='font-semibold text-foreground'>
+                                  {k.onyomi.join('・')}
+                                </span>
+                              </p>
+                            )}
+                            {k.kunyomi.length > 0 && (
+                              <p className='truncate'>
+                                <span className='font-semibold text-muted-foreground'>
+                                  Kun:{' '}
+                                </span>
+                                <span className='font-semibold text-foreground'>
+                                  {k.kunyomi.join('・')}
+                                </span>
+                              </p>
+                            )}
+                          </div>
+
+                          {k.words?.length > 0 && (
+                            <div className='flex flex-wrap gap-1.5'>
+                              {k.words.slice(0, 4).map((w) => (
+                                <span
+                                  key={w}
+                                  className='rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground'
+                                >
+                                  {w}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className='mt-4 flex items-center gap-2 border-t border-border/60 pt-3.5'>
+                          <Button
+                            type='button'
+                            variant='secondary'
+                            size='sm'
+                            className='h-9 flex-1 rounded-full text-xs font-semibold'
+                            onClick={() =>
+                              handleToggleMastery(
+                                'kanji',
+                                k.character,
+                                k.level,
+                                k.mastery_status
+                              )
+                            }
+                          >
+                            <CheckCircle
+                              size={15}
+                              weight={isMastered ? 'fill' : 'duotone'}
+                              aria-hidden='true'
+                              className='me-1'
+                            />
+                            {isMastered ? 'Dikuasai' : 'Tandai'}
+                          </Button>
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            className='h-9 flex-1 rounded-full border-border/80 text-xs font-semibold'
+                            onClick={() => handleAddKanjiToDeck(k)}
+                          >
+                            <PlusCircle
+                              size={15}
+                              weight='duotone'
+                              aria-hidden='true'
+                              className='me-1'
+                            />
+                            SRS
+                          </Button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* GRAMMAR TAB */}
+            <TabsContent value='grammar'>
+              {grammarItems.length === 0 ? (
+                <div className='rounded-2xl border border-dashed border-border bg-card py-12 text-center text-sm text-muted-foreground'>
+                  Tidak ada pola tata bahasa yang cocok dengan pencarianmu.
+                </div>
+              ) : (
+                <div className='grid grid-cols-1 gap-4 lg:grid-cols-2'>
+                  {grammarItems.map((g) => {
+                    const isMastered = g.mastery_status === 'mastered'
+                    return (
+                      <article
+                        key={g.id}
+                        className='flex flex-col justify-between rounded-2xl border border-border/75 bg-card p-5 transition-colors hover:border-primary/35'
+                      >
+                        <div className='space-y-3'>
+                          <div className='flex items-center justify-between gap-2'>
+                            <span className='rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground'>
+                              JLPT {g.level}
+                            </span>
+                            <button
+                              type='button'
+                              onClick={() =>
+                                handleToggleMastery(
+                                  'grammar',
+                                  g.id,
+                                  g.level,
+                                  g.mastery_status
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
+                                isMastered
+                                  ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-muted/70 text-muted-foreground hover:text-foreground'
+                              }`}
+                            >
+                              <CheckCircle
+                                size={15}
+                                weight={isMastered ? 'fill' : 'duotone'}
+                                aria-hidden='true'
+                              />
+                              <span>
+                                {isMastered ? 'Dikuasai' : 'Tandai'}
+                              </span>
+                            </button>
+                          </div>
+
+                          <div>
+                            <h3 className='text-xl font-bold text-foreground'>
+                              {g.pattern}
+                            </h3>
+                            <p className='mt-1 text-sm font-semibold text-primary'>
+                              {tr(g.meaning)}
+                            </p>
+                            {g.formation && (
+                              <p className='mt-1.5 text-xs text-muted-foreground'>
+                                Rumus:{' '}
+                                <span className='font-semibold text-foreground'>
+                                  {g.formation}
+                                </span>
+                              </p>
+                            )}
+                          </div>
+
+                          {g.examples?.length > 0 && (
+                            <div className='rounded-xl bg-muted/55 p-3.5 text-xs'>
+                              <p className='font-semibold text-foreground'>
+                                {g.examples[0].ja}
+                              </p>
+                              <p className='mt-1 text-muted-foreground'>
+                                {tr(g.examples[0].en)}
+                              </p>
+                            </div>
+                          )}
+
+                          {g.notes && (
+                            <p className='text-xs leading-relaxed text-muted-foreground'>
+                              {tr(g.notes)}
+                            </p>
+                          )}
+                        </div>
+
+                        {g.examples?.[0]?.ja && (
+                          <div className='mt-4 border-t border-border/60 pt-3.5'>
+                            <Button
+                              type='button'
+                              variant='secondary'
+                              size='sm'
+                              className='h-9 rounded-full px-4 text-xs font-semibold'
+                              onClick={() =>
+                                speakJapaneseWithVoicevox(g.examples[0].ja)
+                              }
+                            >
+                              <SpeakerHigh
+                                size={16}
+                                weight='duotone'
+                                aria-hidden='true'
+                                className='me-1.5'
+                              />
+                              Putar Contoh Kalimat
+                            </Button>
+                          </div>
+                        )}
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
       </Main>
     </>
   )

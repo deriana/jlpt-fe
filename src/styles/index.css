@@ -22,10 +22,44 @@
     overflow: unset !important;
   }
 
-  /* Cursor pointer for buttons */
+  /* Cursor pointer for enabled interactive controls (R-39) */
+  a[href],
   button:not(:disabled),
-  [role='button']:not(:disabled) {
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']) {
     cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  /* Ensure native select dropdown options follow active light/dark theme contrast (R-25, R-34) */
+  select option,
+  select optgroup {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+  }
+
+  /* Clean Study Studio canvas: crisp neutral ground with subtle top-left directional wash */
+  .studio-canvas {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--background);
+    background-image: radial-gradient(
+      62% 44% at 18% 0%,
+      var(--canvas-wash) 0%,
+      transparent 72%
+    );
   }
 
   /* Prevent focus zoom on mobile devices */

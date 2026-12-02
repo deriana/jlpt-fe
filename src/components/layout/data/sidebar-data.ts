@@ -1,17 +1,17 @@
 import {
-  LayoutDashboard,
-  Layers,
-  Film,
-  BookOpen,
-  Bot,
-  Settings,
-  UserCog,
-  Sparkles,
-  GraduationCap,
-  AudioWaveform,
+  BookOpenText,
+  Cards,
+  ChatsCircle,
   Database,
-  Lock,
-} from 'lucide-react'
+  FilmStrip,
+  GraduationCap,
+  Palette,
+  SignIn,
+  SlidersHorizontal,
+  SpeakerHigh,
+  SquaresFour,
+  UserCircle,
+} from '@phosphor-icons/react'
 import { type SidebarData } from '../types'
 
 export const sidebarData: SidebarData = {
@@ -22,85 +22,80 @@ export const sidebarData: SidebarData = {
   },
   teams: [
     {
-      name: 'JLPTMaster N4/N3',
+      name: 'JLPTMaster',
       logo: GraduationCap,
-      plan: 'Offline SQLite + Live2D',
+      plan: 'JLPT N4 / N3 Study',
     },
     {
       name: 'VOICEVOX Engine',
-      logo: AudioWaveform,
+      logo: SpeakerHigh,
       plan: 'Windows Host TTS',
     },
     {
       name: 'OpenJLPT Local',
       logo: Database,
-      plan: '7,811 Vocab • 2,383 Kanji',
+      plan: 'Offline SQLite',
     },
   ],
   navGroups: [
     {
-      title: 'JLPT N4 & N3 Study Core',
+      title: 'Study',
       items: [
         {
-          title: 'Progress Dashboard',
+          title: 'Dashboard',
           url: '/',
-          icon: LayoutDashboard,
-          badge: 'N4/N3',
+          icon: SquaresFour,
         },
         {
           title: 'SRS Flashcards',
           url: '/tasks',
-          icon: Layers,
-          badge: 'SM-2',
+          icon: Cards,
         },
         {
-          title: 'Anime & Music Miner',
+          title: 'Sentence Miner',
           url: '/apps',
-          icon: Film,
-          badge: 'Sync',
+          icon: FilmStrip,
         },
         {
-          title: 'OpenJLPT Dictionary',
+          title: 'Dictionary',
           url: '/users',
-          icon: BookOpen,
-          badge: '10.7k',
+          icon: BookOpenText,
         },
       ],
     },
     {
-      title: 'AI Companion & Voicevox',
+      title: 'Companion',
       items: [
         {
-          title: 'Live2D AI Sensei',
+          title: 'AI Sensei',
           url: '/chats',
-          badge: 'LIVE2D',
-          icon: Bot,
+          icon: ChatsCircle,
         },
       ],
     },
     {
-      title: 'Offline System & Profile',
+      title: 'System',
       items: [
         {
-          title: 'Settings & Voicevox',
-          icon: Settings,
+          title: 'Settings',
+          icon: SlidersHorizontal,
           items: [
             {
-              title: 'Profile & Windows TTS',
+              title: 'Profile & TTS',
               url: '/settings',
-              icon: UserCog,
+              icon: UserCircle,
             },
             {
-              title: 'Appearance & Theme',
+              title: 'Appearance',
               url: '/settings/appearance',
-              icon: Sparkles,
+              icon: Palette,
             },
           ],
         },
         {
-          title: 'Sign In / Profile Auth',
+          title: 'Account Auth',
           url: '/sign-in',
-          icon: Lock,
+          icon: SignIn,
         },
       ],
     },

@@ -1,27 +1,27 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Film,
-  Music,
+  FilmStrip as Film,
+  MusicNotes as Music,
   Play,
   PlusCircle,
-  Sparkles,
-  Volume2,
+  Translate as Sparkles,
+  SpeakerHigh as Volume2,
   Clock,
-  Upload,
-  CheckCircle2,
+  UploadSimple as Upload,
+  CheckCircle as CheckCircle2,
   FileText,
-  Video,
+  VideoCamera as Video,
   Repeat,
-  Download,
-  Loader2,
-  Square,
-  Radio,
+  DownloadSimple as Download,
+  CircleNotch as Loader2,
+  Stop as Square,
+  Waveform as Radio,
   Crosshair,
-  AlertTriangle,
-  Pencil,
+  Warning as AlertTriangle,
+  PencilSimple as Pencil,
   Check,
   X,
-} from 'lucide-react'
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -36,12 +36,10 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { VoicevoxToolbar } from '@/components/voicevox-toolbar'
 import {
   api,
@@ -543,73 +541,94 @@ export function Apps() {
 
   return (
     <>
-      <Header>
-        <div className='me-auto flex items-center gap-2'>
-          <Film className='h-5 w-5 text-emerald-500' />
-          <span className='font-bold'>
-            Real-Time SSE Japanese Video Extractor & Sentence Miner (Original Voice)
-          </span>
+      <Header fixed>
+        <Search placeholder='Cari kanji, kosakata, atau halaman...' />
+        <div className='ms-auto flex shrink-0 items-center gap-2'>
+          <div className='hidden lg:flex'>
+            <VoicevoxToolbar />
+          </div>
+          <ProfileDropdown />
         </div>
-        <VoicevoxToolbar />
-        <Search />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
       </Header>
 
-      <Main>
-        <div className='mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-          <div>
-            <h1 className='text-2xl font-bold tracking-tight'>
+      <Main className='px-4 py-6 sm:px-6'>
+        <div className='mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end'>
+          <div className='space-y-1'>
+            <h1 className='text-2xl font-bold tracking-tight text-foreground'>
               {isIndo
-                ? 'Upload Video → Live SSE Japanese Audio Scraper & Suara Asli Video'
-                : 'Upload Video → Live SSE Japanese Speech Scraper & Original Video Voice'}
+                ? 'Sentence Miner & Ekstraktor Audio Jepang'
+                : 'Sentence Miner & Japanese Audio Extractor'}
             </h1>
             <p className='text-sm text-muted-foreground'>
               {isIndo
-                ? 'Hanya menargetkan suara Bahasa Jepang (language=ja) dari video (meskipun video tanpa subtitle atau hardsub Indo), di-stream real-time via Server-Sent Events (SSE)'
-                : 'Targets only Japanese speech (language=ja) from video audio via real-time Server-Sent Events (SSE)'}
+                ? 'Ekstrak dialog Bahasa Jepang dari video via SSE, cocokkan subtitle SRT/LRC dengan kosakata JLPT, dan simpan ke dek SRS.'
+                : 'Transcribe Japanese dialogue from video via live SSE, parse SRT/LRC files, and mine sentences directly into your SRS deck.'}
             </p>
           </div>
         </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className='space-y-4'>
-          <TabsList>
-            <TabsTrigger value='video-extractor' className='gap-1.5'>
-              <Video className='h-3.5 w-3.5 text-emerald-500' />
-              {isIndo
-                ? `1. Ekstrak Bahasa Jepang dari Video via SSE (${videoCues.length})`
-                : `1. Video Japanese SSE Extractor (${videoCues.length})`}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className='space-y-5'>
+          <TabsList className='h-auto flex-wrap rounded-full border border-border/75 bg-card p-1'>
+            <TabsTrigger
+              value='video-extractor'
+              className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+            >
+              <Video size={15} weight='duotone' aria-hidden='true' />
+              <span>
+                {isIndo
+                  ? `Ekstrak Video (${videoCues.length})`
+                  : `Video Extractor (${videoCues.length})`}
+              </span>
             </TabsTrigger>
-            <TabsTrigger value='presets'>
-              {isIndo
-                ? `2. Preset Subtitle & Lagu (${presetCues.length})`
-                : `2. Sample Anime & Song Presets (${presetCues.length})`}
+            <TabsTrigger
+              value='presets'
+              className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+            >
+              <Film size={15} weight='duotone' aria-hidden='true' />
+              <span>
+                {isIndo
+                  ? `Preset Media (${presetCues.length})`
+                  : `Media Presets (${presetCues.length})`}
+              </span>
             </TabsTrigger>
-            <TabsTrigger value='parser'>
-              {isIndo ? '3. Input Manual .SRT / .LRC' : '3. Manual .SRT / .LRC Parser'}
+            <TabsTrigger
+              value='parser'
+              className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+            >
+              <FileText size={15} weight='duotone' aria-hidden='true' />
+              <span>{isIndo ? 'Parser SRT / LRC' : 'SRT / LRC Parser'}</span>
             </TabsTrigger>
-            <TabsTrigger value='saved'>
-              {isIndo
-                ? `4. Riwayat Kalimat Tersimpan (${minedHistory.length})`
-                : `4. Saved Mined History (${minedHistory.length})`}
+            <TabsTrigger
+              value='saved'
+              className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
+            >
+              <CheckCircle2 size={15} weight='duotone' aria-hidden='true' />
+              <span>
+                {isIndo
+                  ? `Tersimpan (${minedHistory.length})`
+                  : `Saved (${minedHistory.length})`}
+              </span>
             </TabsTrigger>
           </TabsList>
 
           {/* TAB 1: UPLOAD VIDEO + REAL-TIME SSE JAPANESE AUDIO EXTRACTOR */}
-          <TabsContent value='video-extractor' className='space-y-4'>
-            <Card className='border-2 border-emerald-500/40 bg-gradient-to-br from-emerald-500/5 via-background to-sky-500/5'>
+          <TabsContent value='video-extractor' className='space-y-5'>
+            <Card className='rounded-2xl border-border/75 bg-card shadow-none'>
               <CardHeader className='pb-3'>
-                <CardTitle className='flex items-center gap-2 text-lg'>
-                  <Radio className='h-5 w-5 text-emerald-500' />
-                  {isIndo
-                    ? 'Ekstraktor Suara Bahasa Jepang (Faster-Whisper JA + Live SSE Stream)'
-                    : 'Japanese Speech Extractor (Faster-Whisper JA + Live SSE Stream)'}
+                <CardTitle className='flex items-center gap-2.5 text-base font-bold'>
+                  <span className='flex h-9 w-9 items-center justify-center rounded-xl bg-secondary text-secondary-foreground'>
+                    <Radio size={19} weight='duotone' aria-hidden='true' />
+                  </span>
+                  <span>
+                    {isIndo
+                      ? 'Ekstraktor Suara Bahasa Jepang (Faster-Whisper JA)'
+                      : 'Japanese Speech Extractor (Faster-Whisper JA)'}
+                  </span>
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className='text-xs'>
                   {isIndo
-                    ? 'Mengabaikan subtitle bahasa Indonesia/Inggris dan langsung memindai suara percakapan Bahasa Jepang asli dari dalam video menggunakan AI Faster-Whisper lokal secara real-time (SSE).'
-                    : 'Ignores non-Japanese subtitles and transcribes Japanese dialogue directly from the video audio track via real-time SSE.'}
+                    ? 'Memindai suara percakapan Bahasa Jepang asli dari video secara real-time (SSE) tanpa bergantung pada softsub.'
+                    : 'Transcribes Japanese dialogue directly from the video audio track via real-time SSE.'}
                 </CardDescription>
               </CardHeader>
               <CardContent className='space-y-4'>
@@ -713,7 +732,7 @@ export function Apps() {
                       value={durationSec}
                       disabled={sseRunning}
                       onChange={(e) => setDurationSec(Number(e.target.value))}
-                      className='flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs'
+                      className='flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-xs focus:outline-none focus:ring-2 focus:ring-ring/40'
                     >
                       <option value={0}>Full Video (Seluruh Episode Penuh)</option>
                       <option value={600}>10 Menit dari titik mulai</option>

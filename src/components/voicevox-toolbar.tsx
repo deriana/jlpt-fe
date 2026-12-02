@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Volume2, Wifi, Database, Sparkles, Languages } from 'lucide-react'
+import { SpeakerHigh, Translate, Waveform } from '@phosphor-icons/react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   api,
@@ -16,9 +15,9 @@ import {
 
 export function VoicevoxToolbar() {
   const { lang, setLanguage } = useAppLanguage()
-  const [voices, setVoices] = useState<VoicevoxSpeaker[]>(DEFAULT_VOICEVOX_VOICES)
-  const [engineOnline, setEngineOnline] = useState<boolean>(false)
-  const [engineUrl, setEngineUrl] = useState<string>('http://127.0.0.1:50021')
+  const [voices, setVoices] = useState<VoicevoxSpeaker[]>(
+    DEFAULT_VOICEVOX_VOICES
+  )
   const [voiceId, setVoiceId] = useState<string>(getSelectedVoiceId())
   const [speaking, setSpeaking] = useState(false)
 
@@ -26,8 +25,6 @@ export function VoicevoxToolbar() {
     let mounted = true
     fetchVoicevoxStatus().then((res) => {
       if (!mounted) return
-      setEngineOnline(res.online)
-      setEngineUrl(res.baseUrl)
       if (res.voices?.length) {
         setVoices(res.voices)
       }
@@ -51,7 +48,6 @@ export function VoicevoxToolbar() {
         ? `Suara karakter diganti ke: ${picked?.name || newId}`
         : `Voice changed to: ${picked?.name || newId}`
     )
-    // Automatically play a short greeting in the newly selected voice!
     await speakJapaneseWithVoicevox('よろしくお願いします！', {
       speakerId: newId,
       emotion: 'joy',
@@ -76,58 +72,42 @@ export function VoicevoxToolbar() {
     setLanguage(next)
     toast.success(
       next === 'id'
-        ? '🇮🇩 Bahasa Indonesia Aktif (Auto-Translate EN → ID)'
-        : '🇺🇸 English Language Active'
+        ? 'Bahasa Indonesia aktif untuk arti dan penjelasan'
+        : 'English language active for meanings and notes'
     )
   }
 
   return (
-    <div className='flex flex-wrap items-center gap-1.5'>
-      {/* Global Bahasa Indonesia / English Auto-Translate Switcher */}
+    <div className='flex items-center gap-2'>
       <Button
+        type='button'
         variant='outline'
         size='sm'
         onClick={toggleLanguage}
-        className='h-7 gap-1.5 border-sky-500/40 bg-sky-500/10 px-2.5 text-xs font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300'
-        title='Klik untuk Ganti Bahasa Arti & Penjelasan (Auto-Translate Bahasa Indonesia / English)'
+        aria-label='Ganti bahasa tampilan arti'
+        className='h-9 gap-1.5 rounded-full border-border/80 bg-card px-3 text-xs font-semibold text-foreground shadow-none hover:border-primary/40 hover:bg-card'
       >
-        <Languages className='h-3.5 w-3.5' />
-        <span>{lang === 'id' ? '🇮🇩 ID (Auto)' : '🇺🇸 EN'}</span>
+        <Translate
+          size={16}
+          weight='duotone'
+          aria-hidden='true'
+          className='text-muted-foreground'
+        />
+        <span>{lang === 'id' ? 'ID' : 'EN'}</span>
       </Button>
 
-      <Badge
-        variant='outline'
-        className='hidden items-center gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 lg:flex dark:text-emerald-400'
-        title='SQLite Local Offline Database Active (<1ms latency)'
-      >
-        <Database className='h-3 w-3' />
-        <span>SQLite Offline</span>
-      </Badge>
-
-      <Badge
-        variant='outline'
-        className={
-          engineOnline
-            ? 'hidden items-center gap-1 border-violet-500/40 bg-violet-500/10 text-violet-600 md:flex dark:text-violet-300'
-            : 'hidden items-center gap-1 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 md:flex dark:text-emerald-300'
-        }
-        title={
-          engineOnline
-            ? `Terhubung ke Windows VOICEVOX di ${engineUrl}`
-            : `VOICEVOX Hybrid Synth Ready (${engineUrl})`
-        }
-      >
-        <Wifi className='h-3 w-3' />
-        <span>{engineOnline ? 'VOICEVOX Win: ON' : 'VOICEVOX Ready'}</span>
-      </Badge>
-
-      <div className='flex items-center gap-1 rounded-md border bg-background/80 px-2 py-0.5 text-xs shadow-xs'>
-        <Sparkles className='h-3.5 w-3.5 shrink-0 text-violet-500' />
+      <div className='flex h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card ps-3 pe-1 text-xs'>
+        <Waveform
+          size={16}
+          weight='duotone'
+          aria-hidden='true'
+          className='shrink-0 text-muted-foreground'
+        />
         <select
           aria-label='Pilih Karakter Suara VOICEVOX'
           value={voiceId}
           onChange={(e) => handleVoiceChange(e.target.value)}
-          className='max-w-[165px] cursor-pointer truncate bg-transparent text-xs font-medium focus:outline-none'
+          className='max-w-[148px] cursor-pointer truncate bg-transparent text-xs font-medium text-foreground focus:outline-none'
         >
           {voices.map((v) => (
             <option
@@ -135,22 +115,24 @@ export function VoicevoxToolbar() {
               value={v.id}
               className='bg-popover text-popover-foreground'
             >
-              {v.name} [ID:{v.id}]
+              {v.name}
             </option>
           ))}
         </select>
         <Button
+          type='button'
           variant='ghost'
-          size='sm'
+          size='icon'
           onClick={handleTestVoice}
           disabled={speaking}
-          className='h-6 px-1.5 text-xs'
-          title='Tes Suara Karakter VOICEVOX'
+          aria-label='Tes suara VOICEVOX'
+          className='h-7 w-7 rounded-full text-muted-foreground hover:bg-secondary hover:text-secondary-foreground'
         >
-          <Volume2
-            className={`h-3.5 w-3.5 ${
-              speaking ? 'animate-pulse text-violet-500' : ''
-            }`}
+          <SpeakerHigh
+            size={15}
+            weight='duotone'
+            aria-hidden='true'
+            className={speaking ? 'text-primary' : ''}
           />
         </Button>
       </div>

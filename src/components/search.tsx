@@ -1,11 +1,11 @@
-import { SearchIcon } from 'lucide-react'
+import { MagnifyingGlass } from '@phosphor-icons/react'
 import { cn } from '@/lib/utils'
 import { useSearch } from '@/context/search-provider'
 import { Button } from './ui/button'
 
 export function Search({
   className = '',
-  placeholder = 'Search',
+  placeholder = 'Cari kanji, kosakata, atau halaman...',
   ...props
 }: React.ComponentProps<'button'> & { placeholder?: string }) {
   const { setOpen } = useSearch()
@@ -14,20 +14,21 @@ export function Search({
       {...props}
       variant='outline'
       className={cn(
-        'group relative h-8 w-full flex-1 justify-start rounded-md bg-muted/25 text-sm font-normal text-muted-foreground shadow-none hover:bg-accent sm:w-40 sm:pe-12 md:flex-none lg:w-52 xl:w-64',
+        'group relative h-10 w-full min-w-0 flex-1 justify-start rounded-full border-border/80 bg-card px-4 text-sm font-normal text-muted-foreground shadow-none hover:bg-card hover:border-primary/40 sm:max-w-sm sm:pe-14 lg:max-w-md',
         className
       )}
       aria-keyshortcuts='Meta+K Control+K'
       onClick={() => setOpen(true)}
     >
-      <SearchIcon
+      <MagnifyingGlass
         aria-hidden='true'
-        className='absolute inset-s-1.5 top-1/2 -translate-y-1/2'
-        size={16}
+        weight='duotone'
+        className='shrink-0 text-muted-foreground'
+        size={17}
       />
-      <span className='ms-4'>{placeholder}</span>
-      <kbd className='pointer-events-none absolute inset-e-[0.3rem] top-[0.3rem] hidden h-5 items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium opacity-100 select-none group-hover:bg-accent sm:flex'>
-        <span className='text-xs'>⌘</span>K
+      <span className='ms-2.5 truncate'>{placeholder}</span>
+      <kbd className='pointer-events-none absolute inset-e-2.5 top-1/2 hidden h-6 -translate-y-1/2 items-center gap-0.5 rounded-full border border-border bg-muted px-2 font-sans text-[11px] font-medium text-muted-foreground select-none sm:flex'>
+        <span>⌘</span>K
       </kbd>
     </Button>
   )

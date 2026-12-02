@@ -1,28 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  Layers,
-  Plus,
-  Volume2,
-  RotateCcw,
-  Eye,
-  EyeOff,
+  ArrowCounterClockwise,
+  ArrowsLeftRight,
+  CaretLeft,
+  CaretRight,
+  Cards,
+  CheckCircle,
   Clock,
-  Film,
-  Music,
-  BookOpen,
-  Sparkles,
-  CheckCircle2,
-} from 'lucide-react'
+  Eye,
+  EyeSlash,
+  FilmStrip,
+  FolderPlus,
+  MusicNotes,
+  Plus,
+  SpeakerHigh,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -35,12 +30,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
 import { Main } from '@/components/layout/main'
 import { ProfileDropdown } from '@/components/profile-dropdown'
 import { Search } from '@/components/search'
-import { ThemeSwitch } from '@/components/theme-switch'
 import { VoicevoxToolbar } from '@/components/voicevox-toolbar'
 import {
   api,
@@ -55,8 +48,8 @@ const FALLBACK_DECKS: Deck[] = [
   {
     id: 1,
     user_id: 1,
-    name: 'JLPT N4 Core Vocabulary & Kanji',
-    description: 'Essential N4 verbs, adjectives, and daily life kanji from OpenJLPT',
+    name: 'JLPT N4 Core',
+    description: 'Kosakata dan kanji inti JLPT N4 dari OpenJLPT',
     jlpt_level: 'N4',
     category: 'vocabulary',
     total_cards: 8,
@@ -67,8 +60,8 @@ const FALLBACK_DECKS: Deck[] = [
   {
     id: 2,
     user_id: 1,
-    name: 'JLPT N3 Mastery & Grammar Context',
-    description: 'Intermediate N3 expressions, abstract nouns, and conversational patterns',
+    name: 'JLPT N3 Mastery',
+    description: 'Ekspresi menengah dan pola kalimat JLPT N3',
     jlpt_level: 'N3',
     category: 'vocabulary',
     total_cards: 6,
@@ -79,8 +72,8 @@ const FALLBACK_DECKS: Deck[] = [
   {
     id: 3,
     user_id: 1,
-    name: 'Anime & J-Pop Sentence Mining Deck',
-    description: 'Real-world contextual sentences mined from anime subtitles (.srt) and song lyrics (.lrc) with timestamp audio',
+    name: 'Anime & J-Pop',
+    description: 'Kalimat kontekstual dari subtitle anime dan lirik lagu',
     jlpt_level: 'Mixed',
     category: 'media-mining',
     total_cards: 4,
@@ -126,9 +119,12 @@ const FALLBACK_CARDS: Flashcard[] = [
     back_meaning: 'short, brief',
     jlpt_level: 'N4',
     pos: 'adj-i',
-    context_sentence: '人間の寿命は短いってわかっていたのに、どうして私はもっと知ろうとしなかったんだろう。',
-    context_reading: 'にんげんのじゅみょうはみじかいってわかっていたのに、どうしてわたしはもっとしろうとしなかったんだろう。',
-    context_meaning: "Even though I knew human lifespans are short, why didn't I try to get to know him better?",
+    context_sentence:
+      '人間の寿命は短いってわかっていたのに、どうして私はもっと知ろうとしなかったんだろう。',
+    context_reading:
+      'にんげんのじゅみょうはみじかいってわかっていたのに、どうしてわたしはもっとしろうとしなかったんだろう。',
+    context_meaning:
+      "Even though I knew human lifespans are short, why didn't I try to get to know him better?",
     media_title: 'Sousou no Frieren - Ep 01',
     media_type: 'anime',
     start_time_ms: 14200,
@@ -142,10 +138,61 @@ const FALLBACK_CARDS: Flashcard[] = [
     next_review_at: '2026-11-23',
     is_due: true,
   },
+  {
+    id: 21,
+    deck_id: 2,
+    user_id: 1,
+    front_kanji: '雰囲気',
+    furigana_reading: 'ふんいき',
+    romaji: 'funiki',
+    back_meaning: 'atmosphere, mood, ambiance',
+    jlpt_level: 'N3',
+    pos: 'n',
+    context_sentence: 'このカフェはとても落ち着いた雰囲気ですね。',
+    context_reading: 'このかふぇはとてもおちついたふんいきですね。',
+    context_meaning: 'This cafe has a very calm atmosphere.',
+    media_type: 'textbook',
+    start_time_ms: 0,
+    end_time_ms: 0,
+    timestamp_label: '',
+    interval_days: 2,
+    ease_factor: 2.35,
+    repetitions: 2,
+    lapses: 1,
+    last_quality: 2,
+    next_review_at: '2026-11-23',
+    is_due: true,
+  },
+  {
+    id: 28,
+    deck_id: 2,
+    user_id: 1,
+    front_kanji: '諦める',
+    furigana_reading: 'あきらめる',
+    romaji: 'akirameru',
+    back_meaning: 'to give up, to abandon',
+    jlpt_level: 'N3',
+    pos: 'v1, vt',
+    context_sentence: '最後まで絶対に諦めないで！',
+    context_reading: 'さいごまでぜったいにあきらめないで！',
+    context_meaning: 'Never give up until the very end!',
+    media_type: 'textbook',
+    start_time_ms: 0,
+    end_time_ms: 0,
+    timestamp_label: '',
+    interval_days: 3,
+    ease_factor: 2.5,
+    repetitions: 2,
+    lapses: 0,
+    last_quality: 3,
+    next_review_at: '2026-11-23',
+    is_due: true,
+  },
 ]
 
 export function Tasks() {
   const { tr, isIndo } = useAppLanguage()
+  const [activeTab, setActiveTab] = useState<'review' | 'browse'>('review')
   const [decks, setDecks] = useState<Deck[]>(FALLBACK_DECKS)
   const [selectedDeckId, setSelectedDeckId] = useState<number>(0)
   const [cards, setCards] = useState<Flashcard[]>(FALLBACK_CARDS)
@@ -154,6 +201,16 @@ export function Tasks() {
   const [showFurigana, setShowFurigana] = useState(true)
   const [onlyDue, setOnlyDue] = useState(false)
   const [sessionReviewed, setSessionReviewed] = useState(0)
+  const [isOfflinePreview, setIsOfflinePreview] = useState(false)
+
+  // Interactive Swipe / Swap Gesture State
+  const [dragX, setDragX] = useState(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [exitDirection, setExitDirection] = useState<'left' | 'right' | null>(
+    null
+  )
+  const pointerStartXRef = useRef<number | null>(null)
+  const movedDuringPointerRef = useRef(false)
 
   // New Deck Dialog State
   const [deckDialogOpen, setDeckDialogOpen] = useState(false)
@@ -171,7 +228,10 @@ export function Tasks() {
   const [newContextJa, setNewContextJa] = useState('')
   const [newContextEn, setNewContextEn] = useState('')
 
-  const loadDecksAndCards = async (deckId = selectedDeckId, dueFilter = onlyDue) => {
+  const loadDecksAndCards = async (
+    deckId = selectedDeckId,
+    dueFilter = onlyDue
+  ) => {
     try {
       const [dRes, cRes] = await Promise.all([
         api.get<Deck[]>('/srs/decks'),
@@ -188,8 +248,15 @@ export function Tasks() {
         setCurrentIndex(0)
         setIsFlipped(false)
       }
+      setIsOfflinePreview(false)
     } catch {
-      // Offline local fallback
+      setIsOfflinePreview(true)
+      const filtered = deckId
+        ? FALLBACK_CARDS.filter((c) => c.deck_id === deckId)
+        : FALLBACK_CARDS
+      setCards(filtered.length ? filtered : FALLBACK_CARDS)
+      setCurrentIndex(0)
+      setIsFlipped(false)
     }
   }
 
@@ -198,9 +265,39 @@ export function Tasks() {
   }, [selectedDeckId, onlyDue])
 
   const currentCard = cards[currentIndex] || null
+  const nextCard1 =
+    cards.length > 1 ? cards[(currentIndex + 1) % cards.length] : null
+  const nextCard2 =
+    cards.length > 2 ? cards[(currentIndex + 2) % cards.length] : null
+
+  const animateSwapTo = (direction: 'left' | 'right', nextAction: () => void) => {
+    if (exitDirection) return
+    setExitDirection(direction)
+    setDragX(0)
+    window.setTimeout(() => {
+      nextAction()
+      setExitDirection(null)
+    }, 180)
+  }
+
+  const handleSwapNext = () => {
+    if (cards.length <= 1) return
+    animateSwapTo('left', () => {
+      setIsFlipped(false)
+      setCurrentIndex((prev) => (prev + 1) % cards.length)
+    })
+  }
+
+  const handleSwapPrev = () => {
+    if (cards.length <= 1) return
+    animateSwapTo('right', () => {
+      setIsFlipped(false)
+      setCurrentIndex((prev) => (prev - 1 + cards.length) % cards.length)
+    })
+  }
 
   const handleRateCard = async (quality: 1 | 2 | 3 | 4) => {
-    if (!currentCard) return
+    if (!currentCard || exitDirection) return
     try {
       await api.post('/srs/review', {
         card_id: currentCard.id,
@@ -213,25 +310,101 @@ export function Tasks() {
     }
 
     const labels = {
-      1: 'Again (10m) — Scheduled for quick reinforcement',
-      2: 'Hard (1d) — Added to priority review queue',
-      3: 'Good (3d) — Recall interval expanded',
-      4: 'Easy (7d) — Marked towards JLPT mastery!',
+      1: 'Ulangi (10m): dijadwalkan untuk penguatan cepat',
+      2: 'Sulit (1h): masuk prioritas review berikutnya',
+      3: 'Baik (3h): interval pengingat diperpanjang',
+      4: 'Mudah (7h): progres penguasaan meningkat',
     }
-    toast.success(labels[quality])
-    setSessionReviewed((prev) => prev + 1)
-    setIsFlipped(false)
+    toast.success(labels[quality], { id: 'srs-rate', duration: 1400 })
 
-    if (currentIndex + 1 < cards.length) {
-      setCurrentIndex((prev) => prev + 1)
-    } else {
-      loadDecksAndCards(selectedDeckId, onlyDue)
+    const dir: 'left' | 'right' = quality === 1 ? 'left' : 'right'
+    animateSwapTo(dir, () => {
+      setSessionReviewed((prev) => prev + 1)
+      setIsFlipped(false)
+      if (currentIndex + 1 < cards.length) {
+        setCurrentIndex((prev) => prev + 1)
+      } else {
+        setCurrentIndex(0)
+      }
+    })
+  }
+
+  // Keyboard shortcuts for fast study (Space = flip, Arrows = swap, 1-4 = rate)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (deckDialogOpen || cardDialogOpen || activeTab !== 'review') return
+      const target = e.target as HTMLElement | null
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT')
+      ) {
+        return
+      }
+      if (e.code === 'Space') {
+        e.preventDefault()
+        setIsFlipped((prev) => !prev)
+      } else if (e.key === 'ArrowRight') {
+        handleSwapNext()
+      } else if (e.key === 'ArrowLeft') {
+        handleSwapPrev()
+      } else if (isFlipped && ['1', '2', '3', '4'].includes(e.key)) {
+        handleRateCard(Number(e.key) as 1 | 2 | 3 | 4)
+      }
     }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [
+    deckDialogOpen,
+    cardDialogOpen,
+    activeTab,
+    isFlipped,
+    currentIndex,
+    cards.length,
+    exitDirection,
+  ])
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return
+    pointerStartXRef.current = e.clientX
+    movedDuringPointerRef.current = false
+    setIsDragging(true)
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || pointerStartXRef.current === null) return
+    const delta = e.clientX - pointerStartXRef.current
+    if (Math.abs(delta) > 6) {
+      movedDuringPointerRef.current = true
+    }
+    setDragX(delta)
+  }
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return
+    setIsDragging(false)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+
+    if (dragX > 95) {
+      handleRateCard(3)
+    } else if (dragX < -95) {
+      handleRateCard(1)
+    } else {
+      setDragX(0)
+      if (!movedDuringPointerRef.current) {
+        setIsFlipped((prev) => !prev)
+      }
+    }
+    pointerStartXRef.current = null
   }
 
   const handleCreateDeck = async () => {
     if (!newDeckName.trim()) {
-      toast.error('Please enter a deck name')
+      toast.error('Masukkan nama dek terlebih dahulu')
       return
     }
     try {
@@ -239,13 +412,13 @@ export function Tasks() {
         name: newDeckName.trim(),
         description:
           newDeckDesc.trim() ||
-          `Custom JLPT ${newDeckLevel} study deck backed by OpenJLPT SQLite`,
+          `Dek belajar JLPT ${newDeckLevel} dari OpenJLPT`,
         jlpt_level: newDeckLevel,
         category: 'vocabulary',
         auto_seed_count: Number(autoSeedCount) || 0,
       })
       toast.success(
-        `Created deck "${res.data.name}" with ${autoSeedCount} OpenJLPT ${newDeckLevel} cards!`
+        `Dek "${res.data.name}" dibuat dengan ${autoSeedCount} kartu JLPT ${newDeckLevel}`
       )
       setDeckDialogOpen(false)
       setNewDeckName('')
@@ -253,13 +426,13 @@ export function Tasks() {
       await loadDecksAndCards(res.data.id, false)
       setSelectedDeckId(res.data.id)
     } catch {
-      toast.error('Failed to create deck')
+      toast.error('Gagal membuat dek baru (pastikan backend :8090 aktif)')
     }
   }
 
   const handleCreateCard = async () => {
     if (!newKanji.trim() || !newMeaning.trim()) {
-      toast.error('Kanji/Word and Meaning are required')
+      toast.error('Kanji/Kosakata dan Arti wajib diisi')
       return
     }
     try {
@@ -273,7 +446,7 @@ export function Tasks() {
         context_meaning: newContextEn.trim(),
         media_type: 'custom',
       })
-      toast.success(`Added "${newKanji}" to your flashcard deck!`)
+      toast.success(`Kartu "${newKanji}" ditambahkan ke dek`)
       setCardDialogOpen(false)
       setNewKanji('')
       setNewReading('')
@@ -282,572 +455,747 @@ export function Tasks() {
       setNewContextEn('')
       loadDecksAndCards(selectedDeckId, onlyDue)
     } catch {
-      toast.error('Could not add card')
+      toast.error('Gagal menambah kartu (pastikan backend :8090 aktif)')
     }
   }
 
+  const totalCardsAll = decks.reduce((acc, d) => acc + d.total_cards, 0)
+  const swipeHint =
+    dragX > 45 ? 'good' : dragX < -45 ? 'again' : null
+
+  const activeCardTransform =
+    exitDirection === 'right'
+      ? 'translateX(120%) rotate(12deg)'
+      : exitDirection === 'left'
+        ? 'translateX(-120%) rotate(-12deg)'
+        : `translateX(${dragX}px) rotate(${dragX * 0.045}deg)`
+
   return (
     <>
-      <Header>
-        <div className='me-auto flex items-center gap-2'>
-          <Layers className='h-5 w-5 text-emerald-500' />
-          <span className='font-bold'>Interactive SRS Flashcards (SM-2)</span>
+      <Header fixed>
+        <Search placeholder='Cari kanji, kosakata, atau halaman...' />
+        <div className='ms-auto flex shrink-0 items-center gap-2'>
+          <div className='hidden lg:flex'>
+            <VoicevoxToolbar />
+          </div>
+          <ProfileDropdown />
         </div>
-        <VoicevoxToolbar />
-        <Search />
-        <ThemeSwitch />
-        <ConfigDrawer />
-        <ProfileDropdown />
       </Header>
 
-      <Main>
-        <div className='mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center'>
-          <div>
-            <h1 className='text-2xl font-bold tracking-tight'>
-              JLPT N4 & N3 Spaced-Repetition Flashcard Studio
-            </h1>
-            <p className='text-sm text-muted-foreground'>
-              Customize decks from OpenJLPT, listen with Windows VOICEVOX, and replay exact anime/music timestamps
-            </p>
-          </div>
+      <Main className='px-4 py-6 sm:px-6'>
+        <div className='mx-auto max-w-5xl space-y-6'>
+          {/* Clean Header + Actions */}
+          <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-end'>
+            <div className='space-y-1'>
+              <h1 className='text-2xl font-bold tracking-tight text-foreground'>
+                SRS Flashcards
+              </h1>
+              <p className='text-sm text-muted-foreground'>
+                Geser kartu ke kiri untuk ulangi, ke kanan jika hafal, atau klik
+                kartu untuk melihat arti dan contoh kalimat.
+              </p>
+            </div>
 
-          <div className='flex flex-wrap items-center gap-2'>
-            <Dialog open={deckDialogOpen} onOpenChange={setDeckDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant='outline' size='sm'>
-                  <Sparkles className='mr-1.5 h-3.5 w-3.5 text-violet-500' />
-                  New OpenJLPT Deck
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Create & Customize JLPT N4/N3 Deck</DialogTitle>
-                  <DialogDescription>
-                    Build a custom deck and optionally auto-populate vocabulary directly from the local OpenJLPT SQLite database.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className='space-y-3 py-2'>
-                  <div className='space-y-1'>
-                    <Label>Deck Name</Label>
-                    <Input
-                      placeholder='e.g., JLPT N3 Verbs & Anime Expressions'
-                      value={newDeckName}
-                      onChange={(e) => setNewDeckName(e.target.value)}
-                    />
-                  </div>
-                  <div className='space-y-1'>
-                    <Label>Description</Label>
-                    <Input
-                      placeholder='Focus area or study notes...'
-                      value={newDeckDesc}
-                      onChange={(e) => setNewDeckDesc(e.target.value)}
-                    />
-                  </div>
-                  <div className='grid grid-cols-2 gap-3'>
-                    <div className='space-y-1'>
-                      <Label>Target JLPT Level</Label>
-                      <select
-                        value={newDeckLevel}
-                        onChange={(e) => setNewDeckLevel(e.target.value)}
-                        className='flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs'
-                      >
-                        <option value='N4'>JLPT N4</option>
-                        <option value='N3'>JLPT N3</option>
-                        <option value='N5'>JLPT N5</option>
-                        <option value='N2'>JLPT N2</option>
-                      </select>
-                    </div>
-                    <div className='space-y-1'>
-                      <Label>Auto-Seed from OpenJLPT</Label>
+            <div className='flex flex-wrap items-center gap-2'>
+              <Dialog open={deckDialogOpen} onOpenChange={setDeckDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='h-9 gap-1.5 rounded-full border-border/80 bg-card px-4 text-xs font-semibold shadow-none hover:border-primary/40 hover:bg-secondary hover:text-secondary-foreground'
+                  >
+                    <FolderPlus size={16} weight='duotone' aria-hidden='true' />
+                    <span>Buat Dek</span>
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className='rounded-2xl'>
+                  <DialogHeader>
+                    <DialogTitle>Buat Dek OpenJLPT Baru</DialogTitle>
+                    <DialogDescription>
+                      Isi otomatis kartu dari kamus OpenJLPT lokal sesuai level
+                      yang dipilih.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className='space-y-3 py-2'>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='deck-name'>Nama Dek</Label>
                       <Input
-                        type='number'
-                        min={0}
-                        max={50}
-                        value={autoSeedCount}
-                        onChange={(e) => setAutoSeedCount(Number(e.target.value))}
+                        id='deck-name'
+                        placeholder='Contoh: Kata Kerja JLPT N4'
+                        value={newDeckName}
+                        onChange={(e) => setNewDeckName(e.target.value)}
+                      />
+                    </div>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='deck-desc'>Deskripsi</Label>
+                      <Input
+                        id='deck-desc'
+                        placeholder='Catatan singkat isi dek...'
+                        value={newDeckDesc}
+                        onChange={(e) => setNewDeckDesc(e.target.value)}
+                      />
+                    </div>
+                    <div className='grid grid-cols-2 gap-3'>
+                      <div className='space-y-1.5'>
+                        <Label htmlFor='deck-level'>Level JLPT</Label>
+                        <select
+                          id='deck-level'
+                          value={newDeckLevel}
+                          onChange={(e) => setNewDeckLevel(e.target.value)}
+                          className='flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground'
+                        >
+                          <option value='N5'>JLPT N5</option>
+                          <option value='N4'>JLPT N4</option>
+                          <option value='N3'>JLPT N3</option>
+                          <option value='N2'>JLPT N2</option>
+                          <option value='N1'>JLPT N1</option>
+                        </select>
+                      </div>
+                      <div className='space-y-1.5'>
+                        <Label htmlFor='deck-seed'>Jumlah Kartu Awal</Label>
+                        <Input
+                          id='deck-seed'
+                          type='number'
+                          min={0}
+                          max={50}
+                          value={autoSeedCount}
+                          onChange={(e) =>
+                            setAutoSeedCount(Number(e.target.value))
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      type='button'
+                      onClick={handleCreateDeck}
+                      className='rounded-full px-5'
+                    >
+                      Simpan Dek
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              <Dialog open={cardDialogOpen} onOpenChange={setCardDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    size='sm'
+                    className='h-9 gap-1.5 rounded-full px-4 text-xs font-semibold'
+                  >
+                    <Plus size={15} weight='bold' aria-hidden='true' />
+                    <span>Tambah Kartu</span>
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className='rounded-2xl'>
+                  <DialogHeader>
+                    <DialogTitle>Tambah Kartu Flashcard</DialogTitle>
+                    <DialogDescription>
+                      Tambahkan kosakata atau kanji pilihanmu ke dek aktif.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className='space-y-3 py-2'>
+                    <div className='grid grid-cols-2 gap-3'>
+                      <div className='space-y-1.5'>
+                        <Label htmlFor='card-kanji'>Kanji / Kosakata</Label>
+                        <Input
+                          id='card-kanji'
+                          placeholder='例: 準備'
+                          value={newKanji}
+                          onChange={(e) => setNewKanji(e.target.value)}
+                        />
+                      </div>
+                      <div className='space-y-1.5'>
+                        <Label htmlFor='card-reading'>Bacaan (Furigana)</Label>
+                        <Input
+                          id='card-reading'
+                          placeholder='例: じゅんび'
+                          value={newReading}
+                          onChange={(e) => setNewReading(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className='grid grid-cols-3 gap-3'>
+                      <div className='col-span-2 space-y-1.5'>
+                        <Label htmlFor='card-meaning'>Arti</Label>
+                        <Input
+                          id='card-meaning'
+                          placeholder='persiapan, pengaturan'
+                          value={newMeaning}
+                          onChange={(e) => setNewMeaning(e.target.value)}
+                        />
+                      </div>
+                      <div className='space-y-1.5'>
+                        <Label htmlFor='card-level'>Level</Label>
+                        <select
+                          id='card-level'
+                          value={newLevel}
+                          onChange={(e) => setNewLevel(e.target.value)}
+                          className='flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground'
+                        >
+                          <option value='N5'>N5</option>
+                          <option value='N4'>N4</option>
+                          <option value='N3'>N3</option>
+                          <option value='N2'>N2</option>
+                          <option value='N1'>N1</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='card-ja'>Contoh Kalimat (Opsional)</Label>
+                      <Input
+                        id='card-ja'
+                        placeholder='旅行の準備をしています。'
+                        value={newContextJa}
+                        onChange={(e) => setNewContextJa(e.target.value)}
+                      />
+                    </div>
+                    <div className='space-y-1.5'>
+                      <Label htmlFor='card-en'>Arti Kalimat (Opsional)</Label>
+                      <Input
+                        id='card-en'
+                        placeholder='Saya sedang mempersiapkan perjalanan.'
+                        value={newContextEn}
+                        onChange={(e) => setNewContextEn(e.target.value)}
                       />
                     </div>
                   </div>
-                </div>
-                <DialogFooter>
-                  <Button onClick={handleCreateDeck}>Create & Seed Deck</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-
-            <Dialog open={cardDialogOpen} onOpenChange={setCardDialogOpen}>
-              <DialogTrigger asChild>
-                <Button size='sm'>
-                  <Plus className='mr-1.5 h-4 w-4' />
-                  Add Custom Flashcard
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Add Custom Flashcard to Deck</DialogTitle>
-                  <DialogDescription>
-                    Create a personalized vocabulary, kanji, or sentence card.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className='space-y-3 py-2'>
-                  <div className='grid grid-cols-2 gap-3'>
-                    <div className='space-y-1'>
-                      <Label>Kanji / Word</Label>
-                      <Input
-                        placeholder='e.g., 諦める'
-                        value={newKanji}
-                        onChange={(e) => setNewKanji(e.target.value)}
-                      />
-                    </div>
-                    <div className='space-y-1'>
-                      <Label>Furigana Reading</Label>
-                      <Input
-                        placeholder='e.g., あきらめる'
-                        value={newReading}
-                        onChange={(e) => setNewReading(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className='grid grid-cols-3 gap-3'>
-                    <div className='col-span-2 space-y-1'>
-                      <Label>English Meaning</Label>
-                      <Input
-                        placeholder='to give up, to abandon'
-                        value={newMeaning}
-                        onChange={(e) => setNewMeaning(e.target.value)}
-                      />
-                    </div>
-                    <div className='space-y-1'>
-                      <Label>JLPT Level</Label>
-                      <select
-                        value={newLevel}
-                        onChange={(e) => setNewLevel(e.target.value)}
-                        className='flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs'
-                      >
-                        <option value='N4'>N4</option>
-                        <option value='N3'>N3</option>
-                        <option value='N5'>N5</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className='space-y-1'>
-                    <Label>Context Example Sentence (Japanese)</Label>
-                    <Input
-                      placeholder='最後まで絶対に諦めないで！'
-                      value={newContextJa}
-                      onChange={(e) => setNewContextJa(e.target.value)}
-                    />
-                  </div>
-                  <div className='space-y-1'>
-                    <Label>Sentence Translation</Label>
-                    <Input
-                      placeholder='Never give up until the very end!'
-                      value={newContextEn}
-                      onChange={(e) => setNewContextEn(e.target.value)}
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
-                  <Button onClick={handleCreateCard}>Save Flashcard</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </div>
-        </div>
-
-        {/* Deck Selector Cards */}
-        <div className='mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-          <Card
-            onClick={() => setSelectedDeckId(0)}
-            className={`cursor-pointer transition-all hover:border-emerald-500/60 ${
-              selectedDeckId === 0 ? 'border-2 border-emerald-500 bg-emerald-500/5' : ''
-            }`}
-          >
-            <CardHeader className='p-4 pb-2'>
-              <div className='flex items-center justify-between'>
-                <Badge variant='outline'>All Decks</Badge>
-                <span className='text-xs font-semibold text-emerald-600'>
-                  {decks.reduce((acc, d) => acc + d.due_cards, 0)} Due
-                </span>
-              </div>
-              <CardTitle className='mt-1 text-base'>Combined N4/N3 & Media Queue</CardTitle>
-            </CardHeader>
-            <CardContent className='p-4 pt-0 text-xs text-muted-foreground'>
-              {decks.reduce((acc, d) => acc + d.total_cards, 0)} total flashcards across all decks
-            </CardContent>
-          </Card>
-
-          {decks.map((d) => (
-            <Card
-              key={d.id}
-              onClick={() => setSelectedDeckId(d.id)}
-              className={`cursor-pointer transition-all hover:border-emerald-500/60 ${
-                selectedDeckId === d.id ? 'border-2 border-emerald-500 bg-emerald-500/5' : ''
-              }`}
-            >
-              <CardHeader className='p-4 pb-2'>
-                <div className='flex items-center justify-between'>
-                  <Badge variant={d.jlpt_level === 'N4' ? 'default' : 'secondary'}>
-                    {d.jlpt_level}
-                  </Badge>
-                  <span className='text-xs font-semibold text-amber-600 dark:text-amber-400'>
-                    {d.due_cards} Due • {d.total_cards} Total
-                  </span>
-                </div>
-                <CardTitle className='mt-1 line-clamp-1 text-base'>{d.name}</CardTitle>
-              </CardHeader>
-              <CardContent className='line-clamp-1 p-4 pt-0 text-xs text-muted-foreground'>
-                {d.description}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <Tabs defaultValue='study' className='space-y-4'>
-          <div className='flex flex-wrap items-center justify-between gap-2'>
-            <TabsList>
-              <TabsTrigger value='study'>Interactive Review Session</TabsTrigger>
-              <TabsTrigger value='browser'>Deck Card Browser ({cards.length})</TabsTrigger>
-            </TabsList>
-
-            <div className='flex items-center gap-2'>
-              <Button
-                variant='outline'
-                size='sm'
-                onClick={() => setShowFurigana(!showFurigana)}
-              >
-                {showFurigana ? (
-                  <>
-                    <Eye className='mr-1.5 h-3.5 w-3.5' /> Furigana: ON
-                  </>
-                ) : (
-                  <>
-                    <EyeOff className='mr-1.5 h-3.5 w-3.5' /> Furigana: OFF
-                  </>
-                )}
-              </Button>
-              <Button
-                variant={onlyDue ? 'default' : 'outline'}
-                size='sm'
-                onClick={() => setOnlyDue(!onlyDue)}
-              >
-                <Clock className='mr-1.5 h-3.5 w-3.5' />
-                {onlyDue ? 'Showing Due Only' : 'All Deck Cards'}
-              </Button>
+                  <DialogFooter>
+                    <Button
+                      type='button'
+                      onClick={handleCreateCard}
+                      className='rounded-full px-5'
+                    >
+                      Simpan Kartu
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
             </div>
           </div>
 
-          <TabsContent value='study'>
-            {currentCard ? (
-              <div className='mx-auto max-w-3xl space-y-4'>
-                <div className='flex items-center justify-between text-xs text-muted-foreground'>
-                  <span>
-                    Card <strong className='text-foreground'>{currentIndex + 1}</strong> of{' '}
-                    <strong className='text-foreground'>{cards.length}</strong> • Session
-                    Reviewed: <strong className='text-emerald-500'>{sessionReviewed}</strong>
+          {/* Compact Deck Selector Pills */}
+          <div
+            role='group'
+            aria-label='Pilih dek flashcard'
+            className='flex flex-wrap items-center gap-2'
+          >
+            <button
+              type='button'
+              onClick={() => setSelectedDeckId(0)}
+              aria-pressed={selectedDeckId === 0}
+              className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-colors ${
+                selectedDeckId === 0
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border/80 bg-card text-foreground hover:border-primary/40'
+              }`}
+            >
+              <span>Semua Dek</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                  selectedDeckId === 0
+                    ? 'bg-white/20 text-primary-foreground'
+                    : 'bg-muted text-muted-foreground'
+                }`}
+              >
+                {totalCardsAll}
+              </span>
+            </button>
+            {decks.map((d) => {
+              const active = selectedDeckId === d.id
+              return (
+                <button
+                  key={d.id}
+                  type='button'
+                  onClick={() => setSelectedDeckId(d.id)}
+                  aria-pressed={active}
+                  className={`inline-flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border/80 bg-card text-foreground hover:border-primary/40'
+                  }`}
+                >
+                  <span>{d.name}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                      active
+                        ? 'bg-white/20 text-primary-foreground'
+                        : 'bg-muted text-muted-foreground'
+                    }`}
+                  >
+                    {d.due_cards} due
                   </span>
-                  <span>
-                    SM-2 Interval: <strong>{currentCard.interval_days}d</strong> • Ease:{' '}
-                    <strong>{currentCard.ease_factor.toFixed(2)}</strong> • Lapses:{' '}
-                    <strong>{currentCard.lapses}</strong>
-                  </span>
-                </div>
+                </button>
+              )
+            })}
+          </div>
 
-                <Card className='relative overflow-hidden border-2 shadow-md transition-all'>
-                  <CardHeader className='flex flex-row items-center justify-between border-b bg-muted/30 px-6 py-3'>
-                    <div className='flex items-center gap-2'>
-                      <Badge className='font-bold'>JLPT {currentCard.jlpt_level}</Badge>
-                      {currentCard.pos && (
-                        <Badge variant='outline' className='font-mono text-xs'>
-                          {currentCard.pos}
-                        </Badge>
-                      )}
-                      {currentCard.media_title && (
-                        <Badge
-                          variant='secondary'
-                          className='flex items-center gap-1 bg-violet-500/15 text-violet-600 dark:text-violet-300'
-                        >
-                          {currentCard.media_type === 'music' ? (
-                            <Music className='h-3 w-3' />
-                          ) : (
-                            <Film className='h-3 w-3' />
-                          )}
-                          {currentCard.media_title}
-                        </Badge>
+          {/* Tabs + Study Controls */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as 'review' | 'browse')}
+            className='space-y-6'
+          >
+            <div className='flex flex-wrap items-center justify-between gap-3'>
+              <TabsList className='h-auto flex-wrap rounded-full border border-border/75 bg-card p-1'>
+                <TabsTrigger
+                  value='review'
+                  className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground'
+                >
+                  <ArrowsLeftRight
+                    size={15}
+                    weight='duotone'
+                    aria-hidden='true'
+                  />
+                  <span>Sesi Swipe</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value='browse'
+                  className='gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:bg-primary dark:data-[state=active]:text-primary-foreground'
+                >
+                  <Cards size={15} weight='duotone' aria-hidden='true' />
+                  <span>Daftar Kartu ({cards.length})</span>
+                </TabsTrigger>
+              </TabsList>
+
+              <div className='flex flex-wrap items-center gap-2'>
+                <button
+                  type='button'
+                  onClick={() => setShowFurigana((prev) => !prev)}
+                  aria-pressed={showFurigana}
+                  className='inline-flex h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40'
+                >
+                  {showFurigana ? (
+                    <Eye size={15} weight='duotone' aria-hidden='true' />
+                  ) : (
+                    <EyeSlash size={15} weight='duotone' aria-hidden='true' />
+                  )}
+                  <span>Furigana: {showFurigana ? 'ON' : 'OFF'}</span>
+                </button>
+                <button
+                  type='button'
+                  onClick={() => setOnlyDue((prev) => !prev)}
+                  aria-pressed={onlyDue}
+                  className='inline-flex h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40'
+                >
+                  <Clock size={15} weight='duotone' aria-hidden='true' />
+                  <span>{onlyDue ? 'Hanya Jatuh Tempo' : 'Semua Kartu'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* TAB 1: INTERACTIVE TILTED SWIPABLE CARD STACK */}
+            <TabsContent value='review' className='space-y-6'>
+              {!currentCard ? (
+                <div className='rounded-3xl border border-dashed border-border bg-card py-16 text-center'>
+                  <CheckCircle
+                    size={36}
+                    weight='duotone'
+                    aria-hidden='true'
+                    className='mx-auto text-primary'
+                  />
+                  <h2 className='mt-3 text-lg font-bold text-foreground'>
+                    Semua kartu sudah direview
+                  </h2>
+                  <p className='mt-1 text-sm text-muted-foreground'>
+                    Pindah ke filter Semua Kartu atau buat dek OpenJLPT baru
+                    untuk lanjut berlatih.
+                  </p>
+                  <Button
+                    type='button'
+                    onClick={() => setOnlyDue(false)}
+                    className='mt-4 rounded-full px-5'
+                  >
+                    Tampilkan Semua Kartu
+                  </Button>
+                </div>
+              ) : (
+                <div className='mx-auto max-w-2xl space-y-6'>
+                  {/* Minimal Progress Strip */}
+                  <div className='flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground'>
+                    <div className='flex items-center gap-3'>
+                      <span className='font-semibold text-foreground'>
+                        Kartu {currentIndex + 1} / {cards.length}
+                      </span>
+                      <span>Sesi direview: {sessionReviewed}</span>
+                      {isOfflinePreview && (
+                        <span className='inline-flex items-center gap-1 text-primary'>
+                          <WarningCircle
+                            size={14}
+                            weight='duotone'
+                            aria-hidden='true'
+                          />
+                          Pratinjau offline
+                        </span>
                       )}
                     </div>
+                    <span>
+                      Interval {currentCard.interval_days}h · Ease{' '}
+                      {currentCard.ease_factor.toFixed(2)}
+                    </span>
+                  </div>
 
-                    <div className='flex items-center gap-2'>
-                      {currentCard.timestamp_label && (
+                  {/* Interactive Tilted & Swipable Card Stack */}
+                  <div className='relative mx-auto flex min-h-[390px] items-center justify-center py-4 select-none sm:min-h-[420px]'>
+                    {/* Back Card #2 (Tilted Right) */}
+                    {nextCard2 && (
+                      <div
+                        aria-hidden='true'
+                        className='pointer-events-none absolute inset-x-6 top-6 bottom-2 rounded-3xl border border-amber-400/35 bg-amber-100/70 transition-transform duration-200 dark:border-amber-400/20 dark:bg-amber-500/10'
+                        style={{
+                          transform:
+                            'translateX(18px) translateY(8px) rotate(4deg) scale(0.94)',
+                        }}
+                      />
+                    )}
+
+                    {/* Back Card #1 (Tilted Left, Next Up) */}
+                    {nextCard1 && (
+                      <div
+                        aria-hidden='true'
+                        className='pointer-events-none absolute inset-x-3 top-4 bottom-3 flex flex-col justify-between rounded-3xl border border-primary/25 bg-secondary/85 p-6 transition-transform duration-200'
+                        style={{
+                          transform:
+                            'translateX(-14px) translateY(4px) rotate(-3deg) scale(0.97)',
+                        }}
+                      >
+                        <span className='w-fit rounded-full bg-card/80 px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground'>
+                          Berikutnya · {nextCard1.jlpt_level}
+                        </span>
+                        <p className='text-center text-4xl font-bold text-secondary-foreground/35'>
+                          {nextCard1.front_kanji}
+                        </p>
+                        <div className='h-4' />
+                      </div>
+                    )}
+
+                    {/* Active Front Card (Draggable & Flippable) */}
+                    <div
+                      role='region'
+                      aria-label={`Kartu flashcard ${currentCard.front_kanji}`}
+                      onPointerDown={handlePointerDown}
+                      onPointerMove={handlePointerMove}
+                      onPointerUp={handlePointerUp}
+                      onPointerCancel={() => {
+                        setIsDragging(false)
+                        setDragX(0)
+                      }}
+                      style={{
+                        transform: activeCardTransform,
+                        opacity: exitDirection ? 0 : 1,
+                        touchAction: 'pan-y',
+                      }}
+                      className={`relative z-10 flex min-h-[360px] w-full flex-col justify-between rounded-3xl border border-border/85 bg-card p-6 shadow-sm sm:min-h-[390px] sm:p-8 ${
+                        isDragging
+                          ? 'cursor-grabbing'
+                          : 'cursor-grab transition-all duration-200'
+                      }`}
+                    >
+                      {/* Swipe Direction Stamps */}
+                      {swipeHint === 'good' && (
+                        <span className='pointer-events-none absolute top-5 left-5 rounded-full bg-emerald-600 px-3 py-1 text-xs font-bold text-white'>
+                          Hafal · Baik
+                        </span>
+                      )}
+                      {swipeHint === 'again' && (
+                        <span className='pointer-events-none absolute top-5 right-5 rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white'>
+                          Ulangi
+                        </span>
+                      )}
+
+                      {/* Card Top Bar */}
+                      <div className='flex items-center justify-between gap-2'>
+                        <div className='flex flex-wrap items-center gap-1.5'>
+                          <span className='rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground'>
+                            JLPT {currentCard.jlpt_level}
+                          </span>
+                          {currentCard.pos && (
+                            <span className='rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground'>
+                              {currentCard.pos}
+                            </span>
+                          )}
+                          {currentCard.media_title && (
+                            <span className='inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-secondary-foreground'>
+                              {currentCard.media_type === 'music' ? (
+                                <MusicNotes
+                                  size={13}
+                                  weight='duotone'
+                                  aria-hidden='true'
+                                />
+                              ) : (
+                                <FilmStrip
+                                  size={13}
+                                  weight='duotone'
+                                  aria-hidden='true'
+                                />
+                              )}
+                              <span className='max-w-[160px] truncate'>
+                                {currentCard.media_title}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+
                         <Button
+                          type='button'
                           variant='secondary'
                           size='sm'
-                          className='h-7 gap-1.5 bg-emerald-500/15 text-xs text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            if (currentCard.media_audio_url) {
-                              playOriginalMediaClip(currentCard.media_audio_url)
-                              toast.info(
-                                `Playing original video voice [${currentCard.timestamp_label}]`
-                              )
-                            } else {
-                              speakJapaneseWithVoicevox(
-                                currentCard.context_sentence || currentCard.front_kanji
-                              )
-                              toast.info(
-                                `Playing synced media timestamp [${currentCard.timestamp_label}]`
-                              )
-                            }
-                          }}
-                        >
-                          <Clock className='h-3 w-3' />
-                          {currentCard.media_audio_url
-                            ? `Suara Asli Video [${currentCard.timestamp_label}]`
-                            : `Play Timestamp [${currentCard.timestamp_label}]`}
-                        </Button>
-                      )}
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        className='h-7 gap-1'
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          if (currentCard.media_audio_url) {
-                            playOriginalMediaClip(currentCard.media_audio_url)
-                          } else {
+                          onClick={() =>
                             speakJapaneseWithVoicevox(currentCard.front_kanji)
                           }
-                        }}
-                      >
-                        <Volume2 className='h-3.5 w-3.5 text-violet-500' />
-                        {currentCard.media_audio_url ? 'Suara Asli' : 'Audio Word'}
-                      </Button>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent
-                    onClick={() => setIsFlipped(!isFlipped)}
-                    className='flex min-h-[290px] cursor-pointer flex-col items-center justify-center p-8 text-center select-none'
-                  >
-                    {showFurigana && (
-                      <div className='mb-1 text-lg font-medium text-emerald-600 dark:text-emerald-400'>
-                        {currentCard.furigana_reading}{' '}
-                        {currentCard.romaji && (
-                          <span className='text-xs text-muted-foreground'>
-                            ({currentCard.romaji})
-                          </span>
-                        )}
+                          className='h-8 gap-1.5 rounded-full px-3 text-xs font-semibold'
+                        >
+                          <SpeakerHigh
+                            size={15}
+                            weight='duotone'
+                            aria-hidden='true'
+                          />
+                          <span>Audio</span>
+                        </Button>
                       </div>
-                    )}
 
-                    <div className='my-2 text-5xl font-extrabold tracking-wide sm:text-6xl'>
-                      {currentCard.front_kanji}
-                    </div>
-
-                    {!isFlipped ? (
-                      <p className='mt-6 text-xs text-muted-foreground'>
-                        Click anywhere on the card to reveal meaning, contextual sentence &
-                        timestamp audio
-                      </p>
-                    ) : (
-                      <div className='mt-6 w-full max-w-xl space-y-4 border-t pt-5 text-center'>
-                        <div>
-                          <div className='text-xs font-semibold uppercase tracking-wider text-muted-foreground'>
-                            {isIndo ? 'Arti (Bahasa Indonesia Auto-Translate)' : 'Meaning / Definition'}
-                          </div>
-                          <div className='mt-1 text-xl font-bold text-foreground'>
-                            {tr(currentCard.back_meaning)}
-                          </div>
-                        </div>
-
-                        {currentCard.context_sentence && (
-                          <div className='rounded-xl border bg-muted/40 p-4 text-left'>
-                            <div className='flex items-center justify-between'>
-                              <span className='text-xs font-semibold text-violet-600 dark:text-violet-400'>
-                                {currentCard.media_title
-                                  ? `Mined Context (${currentCard.media_title})`
-                                  : isIndo
-                                    ? 'Contoh Kalimat Kontekstual'
-                                    : 'Contextual Example Sentence'}
-                              </span>
-                              <Button
-                                variant='ghost'
-                                size='sm'
-                                className='h-6 px-2 text-xs'
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  if (currentCard.media_audio_url) {
-                                    playOriginalMediaClip(currentCard.media_audio_url)
-                                  } else {
-                                    speakJapaneseWithVoicevox(currentCard.context_sentence)
-                                  }
-                                }}
-                              >
-                                <Volume2 className='mr-1 h-3.5 w-3.5 text-violet-500' />
-                                {currentCard.media_audio_url
-                                  ? isIndo
-                                    ? 'Putar Suara Asli Video'
-                                    : 'Play Original Video Voice'
-                                  : isIndo
-                                    ? 'Putar Suara Kalimat'
-                                    : 'Play Sentence Audio'}
-                              </Button>
-                            </div>
-                            <p className='mt-1.5 text-base font-semibold'>
-                              {currentCard.context_sentence}
-                            </p>
-                            {showFurigana && currentCard.context_reading && (
-                              <p className='mt-0.5 text-xs text-emerald-600 dark:text-emerald-400'>
-                                {currentCard.context_reading}
-                              </p>
-                            )}
-                            {currentCard.context_meaning && (
-                              <p className='mt-1 text-xs text-muted-foreground'>
-                                {tr(currentCard.context_meaning)}
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* SM-2 Rating Controls */}
-                <div className='grid grid-cols-2 gap-3 sm:grid-cols-4'>
-                  <Button
-                    variant='outline'
-                    className='h-14 flex-col border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-500'
-                    onClick={() => handleRateCard(1)}
-                  >
-                    <span className='font-bold'>1 • Again</span>
-                    <span className='text-[11px] text-muted-foreground'>Reset (10m)</span>
-                  </Button>
-                  <Button
-                    variant='outline'
-                    className='h-14 flex-col border-amber-500/40 hover:bg-amber-500/10 hover:text-amber-500'
-                    onClick={() => handleRateCard(2)}
-                  >
-                    <span className='font-bold'>2 • Hard</span>
-                    <span className='text-[11px] text-muted-foreground'>
-                      {Math.max(1, Math.round(currentCard.interval_days * 1.2))}d interval
-                    </span>
-                  </Button>
-                  <Button
-                    variant='outline'
-                    className='h-14 flex-col border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-500'
-                    onClick={() => handleRateCard(3)}
-                  >
-                    <span className='font-bold'>3 • Good</span>
-                    <span className='text-[11px] text-muted-foreground'>
-                      {currentCard.interval_days === 0
-                        ? 3
-                        : Math.round(currentCard.interval_days * currentCard.ease_factor)}
-                      d interval
-                    </span>
-                  </Button>
-                  <Button
-                    variant='outline'
-                    className='h-14 flex-col border-sky-500/40 hover:bg-sky-500/10 hover:text-sky-500'
-                    onClick={() => handleRateCard(4)}
-                  >
-                    <span className='font-bold'>4 • Easy</span>
-                    <span className='text-[11px] text-muted-foreground'>
-                      {currentCard.interval_days === 0
-                        ? 7
-                        : Math.round(currentCard.interval_days * currentCard.ease_factor * 1.3)}
-                      d interval
-                    </span>
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <Card className='p-12 text-center'>
-                <CheckCircle2 className='mx-auto h-12 w-12 text-emerald-500' />
-                <h3 className='mt-3 text-lg font-bold'>All Due Reviews Completed!</h3>
-                <p className='mt-1 text-sm text-muted-foreground'>
-                  Switch to &ldquo;All Deck Cards&rdquo; or mine new sentences from Anime & Music to keep practicing.
-                </p>
-                <Button
-                  className='mt-4'
-                  variant='outline'
-                  onClick={() => setOnlyDue(false)}
-                >
-                  <RotateCcw className='mr-1.5 h-4 w-4' />
-                  Practice All Deck Cards
-                </Button>
-              </Card>
-            )}
-          </TabsContent>
-
-          <TabsContent value='browser'>
-            <Card>
-              <CardHeader>
-                <CardTitle>Flashcard Deck Browser</CardTitle>
-                <CardDescription>
-                  All cards in the selected deck with one-click Windows VOICEVOX pronunciation and timestamp links
-                </CardDescription>
-              </CardHeader>
-              <CardContent className='space-y-2.5'>
-                {cards.map((c, idx) => (
-                  <div
-                    key={c.id}
-                    className='flex flex-col justify-between gap-3 rounded-lg border p-3 sm:flex-row sm:items-center'
-                  >
-                    <div className='flex items-start gap-3'>
-                      <Button
-                        variant='secondary'
-                        size='icon'
-                        className='h-9 w-9 shrink-0'
-                        onClick={() => speakJapaneseWithVoicevox(c.front_kanji)}
-                      >
-                        <Volume2 className='h-4 w-4 text-violet-500' />
-                      </Button>
-                      <div>
-                        <div className='flex flex-wrap items-center gap-2'>
-                          <span className='text-lg font-bold'>{c.front_kanji}</span>
-                          <span className='text-sm text-emerald-600 dark:text-emerald-400'>
-                            {c.furigana_reading}
-                          </span>
-                          <Badge variant='outline'>{c.jlpt_level}</Badge>
-                          {c.timestamp_label && (
-                            <Badge variant='secondary' className='text-xs'>
-                              <Clock className='mr-1 h-3 w-3' />
-                              {c.media_title} [{c.timestamp_label}]
-                            </Badge>
-                          )}
-                        </div>
-                        <p className='text-sm font-medium'>{tr(c.back_meaning)}</p>
-                        {c.context_sentence && (
-                          <p className='mt-0.5 text-xs text-muted-foreground'>
-                            例: {c.context_sentence} — {tr(c.context_meaning)}
+                      {/* Card Center Content */}
+                      <div className='my-6 flex flex-col items-center text-center'>
+                        {showFurigana && (
+                          <p className='mb-1.5 text-sm font-semibold text-primary'>
+                            {currentCard.furigana_reading}
+                            {currentCard.romaji
+                              ? ` (${currentCard.romaji})`
+                              : ''}
                           </p>
                         )}
+                        <h2 className='text-5xl font-extrabold tracking-tight text-foreground sm:text-6xl'>
+                          {currentCard.front_kanji}
+                        </h2>
+
+                        {!isFlipped ? (
+                          <p className='mt-6 text-xs font-medium text-muted-foreground'>
+                            Klik kartu atau tekan Spasi untuk melihat arti ·
+                            Geser kiri/kanan untuk swap
+                          </p>
+                        ) : (
+                          <div className='mt-6 w-full space-y-4 border-t border-border/70 pt-5 text-center'>
+                            <p className='text-xl font-bold text-foreground'>
+                              {tr(currentCard.back_meaning)}
+                            </p>
+
+                            {currentCard.context_sentence && (
+                              <div className='rounded-2xl bg-muted/60 p-4 text-start'>
+                                <p className='text-sm leading-relaxed font-semibold text-foreground'>
+                                  {currentCard.context_sentence}
+                                </p>
+                                {showFurigana && currentCard.context_reading && (
+                                  <p className='mt-1 text-xs text-muted-foreground'>
+                                    {currentCard.context_reading}
+                                  </p>
+                                )}
+                                {currentCard.context_meaning && (
+                                  <p className='mt-1.5 text-xs text-muted-foreground'>
+                                    {tr(currentCard.context_meaning)}
+                                  </p>
+                                )}
+
+                                <div className='mt-3 flex flex-wrap gap-2'>
+                                  <Button
+                                    type='button'
+                                    variant='outline'
+                                    size='sm'
+                                    className='h-7 gap-1 rounded-full bg-card px-3 text-xs'
+                                    onClick={() =>
+                                      speakJapaneseWithVoicevox(
+                                        currentCard.context_sentence || ''
+                                      )
+                                    }
+                                  >
+                                    <SpeakerHigh
+                                      size={14}
+                                      weight='duotone'
+                                      aria-hidden='true'
+                                    />
+                                    <span>Putar Kalimat</span>
+                                  </Button>
+                                  {currentCard.media_audio_url && (
+                                      <Button
+                                        type='button'
+                                        variant='secondary'
+                                        size='sm'
+                                        className='h-7 gap-1 rounded-full px-3 text-xs'
+                                        onClick={() =>
+                                          playOriginalMediaClip(
+                                            currentCard.media_audio_url || ''
+                                          )
+                                        }
+                                      >
+                                        <FilmStrip
+                                          size={14}
+                                          weight='duotone'
+                                          aria-hidden='true'
+                                        />
+                                        <span>
+                                          Klip Asli ({currentCard.timestamp_label})
+                                        </span>
+                                      </Button>
+                                    )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Card Footer Swap Navigation */}
+                      <div className='flex items-center justify-between border-t border-border/60 pt-3'>
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          onClick={handleSwapPrev}
+                          disabled={cards.length <= 1}
+                          className='h-8 gap-1 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground'
+                        >
+                          <CaretLeft
+                            size={15}
+                            weight='bold'
+                            aria-hidden='true'
+                          />
+                          <span>Sebelumnya</span>
+                        </Button>
+
+                        <button
+                          type='button'
+                          onClick={() => setIsFlipped((prev) => !prev)}
+                          className='inline-flex h-8 items-center gap-1.5 rounded-full bg-muted/75 px-3.5 text-xs font-semibold text-foreground transition-colors hover:bg-secondary hover:text-secondary-foreground'
+                        >
+                          <ArrowCounterClockwise
+                            size={14}
+                            weight='bold'
+                            aria-hidden='true'
+                          />
+                          <span>
+                            {isFlipped ? 'Sembunyikan Arti' : 'Lihat Arti'}
+                          </span>
+                        </button>
+
+                        <Button
+                          type='button'
+                          variant='ghost'
+                          size='sm'
+                          onClick={handleSwapNext}
+                          disabled={cards.length <= 1}
+                          className='h-8 gap-1 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground'
+                        >
+                          <span>Swap</span>
+                          <CaretRight
+                            size={15}
+                            weight='bold'
+                            aria-hidden='true'
+                          />
+                        </Button>
                       </div>
                     </div>
-
-                    <div className='flex items-center gap-2 self-end sm:self-center'>
-                      <span className='text-xs text-muted-foreground'>
-                        Interval: <strong>{c.interval_days}d</strong>
-                      </span>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={() => {
-                          setCurrentIndex(idx)
-                          setIsFlipped(false)
-                        }}
-                      >
-                        <BookOpen className='mr-1 h-3.5 w-3.5' />
-                        Study Card
-                      </Button>
-                    </div>
                   </div>
+
+                  {/* SM-2 Rating Pills */}
+                  <div className='grid grid-cols-2 gap-2.5 sm:grid-cols-4'>
+                    {[
+                      {
+                        q: 1 as const,
+                        label: isIndo ? 'Ulangi' : 'Again',
+                        sub: '10 mnt',
+                        tone: 'hover:border-rose-500/50 hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-300',
+                      },
+                      {
+                        q: 2 as const,
+                        label: isIndo ? 'Sulit' : 'Hard',
+                        sub: '1 hari',
+                        tone: 'hover:border-amber-500/50 hover:bg-amber-500/10 hover:text-amber-700 dark:hover:text-amber-300',
+                      },
+                      {
+                        q: 3 as const,
+                        label: isIndo ? 'Baik' : 'Good',
+                        sub: '3 hari',
+                        tone: 'hover:border-primary/50 hover:bg-secondary hover:text-secondary-foreground',
+                      },
+                      {
+                        q: 4 as const,
+                        label: isIndo ? 'Mudah' : 'Easy',
+                        sub: '7 hari',
+                        tone: 'hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-700 dark:hover:text-emerald-300',
+                      },
+                    ].map((btn) => (
+                      <button
+                        key={btn.q}
+                        type='button'
+                        onClick={() => handleRateCard(btn.q)}
+                        className={`flex flex-col items-center justify-center rounded-2xl border border-border/80 bg-card px-3 py-3 text-center transition-colors ${btn.tone}`}
+                      >
+                        <span className='text-sm font-bold'>{btn.label}</span>
+                        <span className='text-[11px] text-muted-foreground'>
+                          {btn.sub}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+
+            {/* TAB 2: CLEAN DECK CARD BROWSER */}
+            <TabsContent value='browse'>
+              <div className='grid grid-cols-1 gap-3.5 md:grid-cols-2'>
+                {cards.map((card, idx) => (
+                  <article
+                    key={card.id}
+                    className='flex items-center justify-between gap-3 rounded-2xl border border-border/75 bg-card p-4 transition-colors hover:border-primary/40'
+                  >
+                    <button
+                      type='button'
+                      onClick={() => {
+                        setCurrentIndex(idx)
+                        setIsFlipped(false)
+                        setActiveTab('review')
+                      }}
+                      className='min-w-0 flex-1 text-start'
+                    >
+                      <div className='flex items-baseline gap-2'>
+                        <span className='text-xl font-bold text-foreground'>
+                          {card.front_kanji}
+                        </span>
+                        <span className='text-xs font-semibold text-primary'>
+                          {card.furigana_reading}
+                        </span>
+                        <span className='rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold text-secondary-foreground'>
+                          {card.jlpt_level}
+                        </span>
+                      </div>
+                      <p className='mt-1 truncate text-xs text-muted-foreground'>
+                        {tr(card.back_meaning)}
+                      </p>
+                    </button>
+
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='icon'
+                      aria-label={`Putar audio ${card.front_kanji}`}
+                      onClick={() =>
+                        speakJapaneseWithVoicevox(card.front_kanji)
+                      }
+                      className='h-9 w-9 shrink-0 rounded-full border-border/80 hover:border-primary/40 hover:bg-secondary hover:text-secondary-foreground'
+                    >
+                      <SpeakerHigh
+                        size={16}
+                        weight='duotone'
+                        aria-hidden='true'
+                      />
+                    </Button>
+                  </article>
                 ))}
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
       </Main>
     </>
   )

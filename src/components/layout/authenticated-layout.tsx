@@ -21,6 +21,9 @@ export function AuthenticatedLayout({ children }: AuthenticatedLayoutProps) {
           <AppSidebar />
           <SidebarInset
             className={cn(
+              // Clean Study Studio canvas background
+              'studio-canvas overflow-x-clip',
+
               // Set content container, so we can use container queries
               '@container/content',
 
